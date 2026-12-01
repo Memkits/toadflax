@@ -1,0 +1,48 @@
+name: Temporary Calcit 0.53 migration audit
+on:
+  push:
+    branches: [ci/calcit-053-audit]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare yarn@4.18.0 --activate
+      - uses: calcit-lang/setup-calcit@v1.5.2
+        with:
+          deps-file: deps.cirru
+          tools: calcit,caps
+          caps-version: '0.1.2'
+      - name: Install pinned dependencies
+        run: caps --strict --ci && yarn install --immutable && caps deps.cirru verify --toolchain
+      - name: Collect official checks
+        run: |
+          mkdir -p /tmp/toadflax-audit
+          set +e
+          calcit --check-only --all-defs --format json > /tmp/toadflax-audit/all-defs.json 2> /tmp/toadflax-audit/all-defs.err
+          echo $? > /tmp/toadflax-audit/all-defs.exit
+          calcit fix --workflow strict --verify --format json > /tmp/toadflax-audit/strict.json 2> /tmp/toadflax-audit/strict.err
+          echo $? > /tmp/toadflax-audit/strict.exit
+          calcit test --require-match --summary-only > /tmp/toadflax-audit/test.log 2>&1
+          echo $? > /tmp/toadflax-audit/test.exit
+          calcit js > /tmp/toadflax-audit/build.log 2>&1
+          echo $? > /tmp/toadflax-audit/build.exit
+          if [ -f js-out/app.main.mjs ]; then node --test tests/reader-regression.test.mjs > /tmp/toadflax-audit/reader.log 2>&1; echo $? > /tmp/toadflax-audit/reader.exit; fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: toadflax-053-audit
+          path: /tmp/toadflax-audit/
+          if-no-files-found: warn
+      - name: Report gate status
+        run: |
+          for file in /tmp/toadflax-audit/*.exit; do printf '%s: ' "$file"; cat "$file"; test "$(cat "$file")" = 0 || exit 1; done
