@@ -24,6 +24,11 @@ jobs:
           caps-version: '0.1.2'
       - name: Install pinned dependencies
         run: caps --strict --ci && yarn install --immutable && caps deps.cirru verify --toolchain
+      - name: Apply reviewed decoding boundaries
+        run: |
+          calcit edit transaction --file scripts-toadflax053-txn.json --dry-run --format json > /tmp/toadflax-preview.json
+          revision=$(jq -er '.scoped_revision' /tmp/toadflax-preview.json)
+          calcit edit transaction --file scripts-toadflax053-txn.json --expect-revision "$revision" --format json > /tmp/toadflax-applied.json
       - name: Collect official checks
         run: |
           mkdir -p /tmp/toadflax-audit
@@ -43,6 +48,11 @@ jobs:
           name: toadflax-053-audit
           path: /tmp/toadflax-audit/
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: toadflax-053-candidate
+          path: calcit.cirru
       - name: Report gate status
         run: |
           for file in /tmp/toadflax-audit/*.exit; do printf '%s: ' "$file"; cat "$file"; test "$(cat "$file")" = 0 || exit 1; done
