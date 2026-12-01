@@ -50,7 +50,12 @@ jobs:
           echo $? > /tmp/toadflax-audit/test.exit
           calcit js > /tmp/toadflax-audit/build.log 2>&1
           echo $? > /tmp/toadflax-audit/build.exit
-          if [ -f js-out/app.main.mjs ]; then node --test tests/reader-regression.test.mjs > /tmp/toadflax-audit/reader.log 2>&1; echo $? > /tmp/toadflax-audit/reader.exit; fi
+          yarn build > /tmp/toadflax-audit/vite.log 2>&1
+          echo $? > /tmp/toadflax-audit/vite.exit
+          calcit --reload-fn respo.render.html/make-string js > /tmp/toadflax-audit/render-build.log 2>&1
+          echo $? > /tmp/toadflax-audit/render-build.exit
+          node --test tests/*.test.mjs > /tmp/toadflax-audit/reader.log 2>&1
+          echo $? > /tmp/toadflax-audit/reader.exit
       - uses: actions/upload-artifact@v6
         if: always()
         with:
