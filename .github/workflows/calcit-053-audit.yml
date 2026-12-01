@@ -24,6 +24,15 @@ jobs:
           caps-version: '0.1.2'
       - name: Install pinned dependencies
         run: caps --strict --ci && yarn install --immutable && caps deps.cirru verify --toolchain
+      - name: Check out Alerts Drawer candidate
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: Respo/alerts.calcit
+          ref: 77c93a990bf46540d264f046b0a75eb941a8996b
+          path: .calcit/alerts-candidate
+          persist-credentials: false
+      - name: Use Alerts candidate for this isolated consumer check
+        run: ln -sfn "$GITHUB_WORKSPACE/.calcit/alerts-candidate" .calcit/modules/alerts.calcit
       - name: Apply reviewed decoding boundaries
         run: |
           calcit edit transaction --file scripts-toadflax053-txn.json --dry-run --format json > /tmp/toadflax-preview.json
