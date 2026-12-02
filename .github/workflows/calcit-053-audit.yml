@@ -38,6 +38,7 @@ jobs:
           calcit edit transaction --file scripts-toadflax053-txn.json --dry-run --format json > /tmp/toadflax-preview.json
           revision=$(jq -er '.scoped_revision' /tmp/toadflax-preview.json)
           calcit edit transaction --file scripts-toadflax053-txn.json --expect-revision "$revision" --format json > /tmp/toadflax-applied.json
+          calcit edit format
       - name: Collect official checks
         run: |
           mkdir -p /tmp/toadflax-audit
