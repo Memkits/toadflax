@@ -37,10 +37,10 @@ jobs:
         yarn --version
 
     - name: Set up Calcit and Caps
-      uses: calcit-lang/setup-calcit@4a5130ea981278fd4f624f2c2cf64e6776742c01 # v1.5.1
+      uses: calcit-lang/setup-calcit@v1.5.2
       with:
         tools: calcit,caps
-        caps-version: "0.1.1"
+        caps-version: "0.1.2"
         deps-file: deps.cirru
         github-token: ${{ github.token }}
 

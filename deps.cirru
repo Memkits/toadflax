@@ -1,11 +1,11 @@
 
-{} (:calcit-version |0.44.0)
+{} (:calcit-version |0.53.0)
   :version |0.0.2
-  :dependencies $ {} (|Respo/alerts.calcit |0.14.9)
-    |Respo/reel.calcit |0.11.5
-    |Respo/respo-feather.calcit |0.6.9
-    |Respo/respo-markdown.calcit |0.9.5
-    |Respo/respo-ui.calcit |0.15.7
-    |Respo/respo.calcit |0.19.13
-    |calcit-lang/bisection-key |0.0.49
-    |calcit-lang/js-ffi |0.2.19
+  :dependencies $ {} (|Respo/alerts.calcit |0.14.18)
+    |Respo/reel.calcit |0.11.16
+    |Respo/respo-feather.calcit |0.6.18
+    |Respo/respo-markdown.calcit |0.9.14
+    |Respo/respo-ui.calcit |0.16.11
+    |Respo/respo.calcit |0.20.5
+    |calcit-lang/bisection-key |0.0.55
+    |calcit-lang/js-ffi |0.2.31
