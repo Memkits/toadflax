@@ -382,7 +382,7 @@
                     fn () false
                     fn (session) (:is-history? session)
                   , false
-                model-plugin $ use-modal-menu (>> states :model)
+                model-plugin $ use-modal-menu-with (>> states :model)
                   {} (; :title "|Select model")
                     :style $ {} $ :width 300
                     :backdrop-style $ {}
@@ -396,20 +396,23 @@
                         decode-map-as
                           .unwrap-or (nth result 1) :gemini
                           , 'Tag
-                reply-plugin $ use-prompt (>> states :reply-prompt)
+                  , plugin-state-op
+                reply-plugin $ use-prompt-with (>> states :reply-prompt)
                   {} (:text |Follow-up) (:placeholder "|Enter your follow-up") (:multiline? true) (:button-text |Send)
                     :validator $ fn (text)
                       hint-fn $ {} $ :args ([] 'String)
                       if (blank? text) "|Please enter text" nil
-                generate-content-plugin $ use-prompt (>> states :generate-content)
+                  , plugin-state-op
+                generate-content-plugin $ use-prompt-with (>> states :generate-content)
                   {} (:title "|Generate Content") (:placeholder "|Describe what you want to generate") (:multiline? true) (:button-text |Generate)
                     :validator $ fn (text)
                       hint-fn $ {} $ :args ([] 'String)
                       if (blank? text) "|Please enter description" nil
+                  , plugin-state-op
                 message-box-state $ schema/normalize-message-box-state $ .unwrap-or
                   get (>> states :message-box) :data
                   {}
-                sessions-plugin $ use-drawer (>> states :sessions-modal)
+                sessions-plugin $ use-drawer-with (>> states :sessions-modal)
                   {} (:title "|History Sessions")
                     :style $ {} (:min-width "||max(320px,30vw)\"") (:max-width |80vw)
                     :render $ fn (on-close)
@@ -429,11 +432,13 @@
                             assoc :done? true
                           d! $ app.schema/Op :session :session-id session-id
                         , on-close
-                create-next-chapter-plugin $ use-prompt (>> states :create-next-chapter)
+                  , plugin-state-op
+                create-next-chapter-plugin $ use-prompt-with (>> states :create-next-chapter)
                   {} (:title "|Plan Next Chapter") (:placeholder "|Describe what you want for the next chapter") (:multiline? true) (:button-text |Plan)
                     :validator $ fn (text)
                       hint-fn $ {} $ :args ([] 'String)
                       if (blank? text) "|Please enter description" nil
+                  , plugin-state-op
                 novel-config $ :novel-config store
                 router $ :router store
               div
@@ -523,23 +528,19 @@
                                       not $ blank? thinking
                                       Some $ div
                                         {} $ :class-name style-thinking
-                                        comp-md-block
-                                          -> thinking $ either |
-                                          {} $ :class-name style-md-content
+                                        comp-md-block thinking $ {} $ :class-name style-md-content
                                       , None
                                     if (= role :assistant)
                                       if (json-pattern? content)
                                         pre $ {} (:class-name style-code-content) (:inner-text content)
-                                        comp-md-block
-                                          -> content $ either |
-                                          {} $ :class-name style-md-content
+                                        comp-md-block content $ {} $ :class-name style-md-content
                                       pre $ {} (:class-name style-message-text) (:inner-text content)
                                     if
                                       and (= role :assistant)
                                         or done? $ not= idx $ dec (.len messages)
                                       Some $ div
                                         {} $ :class-name $ str-spaced css/row-middle css/gap8 style-message-actions
-                                        , nil $ comp-copy (either content |)
+                                        , nil $ comp-copy content
                                       , None
                             ; if
                               and
@@ -592,7 +593,7 @@
                               , None
                         comp-message-box (>> states :message-box)
                           a $ {}
-                            :inner-text $ or (to-string model) |-
+                            :inner-text $ to-string model
                             :class-name $ str-spaced style-a-toggler
                             :style $ {}
                             :on-click $ fn (e d!)
@@ -654,10 +655,16 @@
                           -> Unit
                         if
                           and
-                            = 13 $ :keycode e
+                            = 13 $ .unwrap-or
+                              try-decode-map-as (:keycode e) Number
+                              , 0
                             or
-                              = true $ :meta? e
-                              = true $ :ctrl? e
+                              .unwrap-or
+                                try-decode-map-as (:meta? e) Bool
+                                , false
+                              .unwrap-or
+                                try-decode-map-as (:ctrl? e) Bool
+                                , false
                           on-submit content search? think? d!
                         , &unit
                     space-y 4
@@ -728,8 +735,7 @@
                   List respo.schema/CoordKey
                 state $ .fold (get states :data)
                   fn () novel-config
-                  fn (value)
-                    if (nil? value) novel-config $ schema/normalize-novel-config value
+                  fn (value) (schema/normalize-novel-config-or-default value)
               div
                 {} $ :class-name $ str-spaced css/column style-settings-page
                 div
@@ -1167,6 +1173,11 @@
             match variant (:gemini-pro |gemini-3-pro-preview) (:gemini-flash-lite |gemini-2.5-flash-lite) (_ |gemini-3-flash-preview)
           :examples $ []
           :schema $ quote $ Fn Tag (-> String)
+        'plugin-state-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn plugin-state-op (cursor state)
+            app.schema/Op :legacy-states cursor $ decode-map-as state $ Map Tag Dynamic
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> app.schema/Op)
         'run-agent-loop-v2! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn run-agent-loop-v2!
             gen-ai model interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text max-rounds tools
@@ -1244,6 +1255,7 @@
           :schema $ quote $ Fn Dynamic
             -> $ Map Tag Dynamic
             :features :js-ffi
+            :open :decode
         'style-a-toggler $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-a-toggler
             {}
@@ -1767,7 +1779,7 @@
             respo-ui.comp :refer $ comp-copy comp-close
             |@google/genai :refer $ GoogleGenAI Modality
             feather.core :refer $ comp-i
-            respo-alerts.core :refer $ use-modal-menu use-prompt use-drawer
+            respo-alerts.core :refer $ use-modal-menu-with use-prompt-with use-drawer-with
             bisection-key.core :refer $ bisect min-id mid-id max-id
             js-ffi.shared :as shared
             js-ffi.browser :as browser
@@ -1998,6 +2010,7 @@
           :schema $ quote $ Fn T
             -> $ Map Tag Dynamic
             :generics T
+            :open :decode
         'decode-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-op (op)
             match op
@@ -2047,7 +2060,7 @@
                   decode-map-as changes $ Map Tag String
               _ $ raise "|Unknown application operation"
           :examples $ []
-          :schema $ quote $ Fn Input (-> Op) (:generics Input)
+          :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-chat-patch-keeps-explicit-clears)
             :code $ quote $ let
                 input $ {} (:answer nil) (:loading? false)
@@ -2102,7 +2115,7 @@
                       normalize-optional-field :id $ fn (value) (decode-map-as value 'String)
                     , 'Chapter
           :examples $ []
-          :schema $ quote $ Fn T String (-> Chapter) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T String (-> Chapter) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-chat-message $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-chat-message (raw)
             let
@@ -2125,7 +2138,7 @@
                     normalize-optional-field (data-map raw) :thinking $ fn (value) (decode-map-as value 'String)
                     , 'ChatMessage
           :examples $ []
-          :schema $ quote $ Fn T (-> ChatMessage) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> ChatMessage) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-chat-session $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-chat-session (raw)
             let
@@ -2153,7 +2166,7 @@
                         fn (message) (normalize-chat-message message)
                     decode-map-as (assoc data :messages messages) ChatSession
           :examples $ []
-          :schema $ quote $ Fn T (-> ChatSession) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> ChatSession) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-chat-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-chat-state (raw)
             let
@@ -2188,7 +2201,7 @@
                         assoc :messages messages
                       , ChatState
           :examples $ []
-          :schema $ quote $ Fn T (-> ChatState) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> ChatState) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-message-box-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-message-box-state (raw)
             let
@@ -2212,7 +2225,7 @@
                       if (nil? raw) ({}) (data-map raw)
                     , 'MessageBoxState
           :examples $ []
-          :schema $ quote $ Fn T (-> MessageBoxState) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> MessageBoxState) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-novel-config $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-novel-config (raw)
             let
@@ -2235,7 +2248,12 @@
                     .merge (&struct:to-map novel-config) (data-map raw)
                     , 'NovelConfig
           :examples $ []
-          :schema $ quote $ Fn T (-> NovelConfig) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> NovelConfig) (:generics T) (:features :js-ffi) (:open :decode)
+        'normalize-novel-config-or-default $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn normalize-novel-config-or-default (raw)
+            if (nil? raw) novel-config $ normalize-novel-config raw
+          :examples $ []
+          :schema $ quote $ Fn T (-> NovelConfig) (:generics T) (:features :js-ffi) (:open :decode)
         'normalize-optional-field $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-optional-field (data key decode)
             .fold (get data key)
@@ -2256,6 +2274,7 @@
             Fn Dynamic $ -> T
             -> $ Map Tag Dynamic
             :generics T
+            :open :decode
         'normalize-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-store (raw)
             let
@@ -2300,7 +2319,7 @@
                         assoc :novel-config config
                       , Store
           :examples $ []
-          :schema $ quote $ Fn T (-> Store) (:generics T) (:features :js-ffi)
+          :schema $ quote $ Fn T (-> Store) (:generics T) (:features :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-map-struct-roundtrip)
             :code $ quote $ let
                 legacy $ {}
