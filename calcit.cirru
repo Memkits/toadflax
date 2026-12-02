@@ -1177,7 +1177,7 @@
           :code $ quote $ defn plugin-state-op (cursor state)
             app.schema/Op :legacy-states cursor $ decode-map-as state $ Map Tag Dynamic
           :examples $ []
-          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> app.schema/Op)
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> schema/Op)
         'run-agent-loop-v2! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn run-agent-loop-v2!
             gen-ai model interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text max-rounds tools
