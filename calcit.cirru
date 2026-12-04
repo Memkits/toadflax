@@ -629,6 +629,7 @@
         'comp-message-box $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-message-box (states picker-el on-submit)
             let
+                states $ decode-map-as states $ Map Dynamic Dynamic
                 cursor $ decode-map-as
                   .unwrap-or (get states :cursor) ([])
                   List respo.schema/CoordKey
@@ -721,15 +722,17 @@
                               on-submit content search? think? d!
                               , &unit
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States respo.schema/Element
+          :schema $ quote $ Fn T respo.schema/Element
             Fn String Bool Bool
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
+            :generics T
             :features :io :js-ffi :state
         'comp-novel-settings $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-novel-settings (states novel-config)
             let
+                states $ decode-map-as states $ Map Dynamic Dynamic
                 cursor $ decode-map-as
                   .unwrap-or (get states :cursor) ([])
                   List respo.schema/CoordKey
@@ -794,7 +797,7 @@
                         , &unit
                     <> |Cancel
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States schema/NovelConfig (-> respo.schema/Component) (:features :io :state)
+          :schema $ quote $ Fn T schema/NovelConfig (-> respo.schema/Component) (:generics T) (:features :io :state)
         'comp-sessions-modal $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-sessions-modal (sessions on-select on-close)
             div
