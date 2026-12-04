@@ -1,0 +1,55 @@
+name: Temporary 0.58.2 preparation
+on:
+  push:
+    branches: [upgrade-calcit-0582]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare yarn@4.18.0 --activate
+      - uses: calcit-lang/setup-calcit@v1.5.2
+        with:
+          tools: calcit,caps
+          caps-version: "0.1.2"
+          deps-file: deps.cirru
+          github-token: ${{ github.token }}
+      - name: Prepare exact source with official CLI
+        run: |
+          set -euo pipefail
+          test "$(git hash-object calcit.cirru)" = 5231c1f5983e58eb862ce9726062aef4f6893b7a
+          caps --strict --ci
+          yarn install --immutable
+          caps verify --toolchain
+          calcit edit schema 'app.comp.container/comp-message-box' --input-format cirru --code 'quote $ Fn T respo.schema/Element (Fn String Bool Bool (Fn schema/Op (-> Unit) (:features :io :state)) (-> Unit)) (-> respo.schema/Component) (:generics T) (:features :io :js-ffi :state)'
+          calcit tree insert 'app.comp.container/comp-message-box' --path '3.1.0' --at before --input-format cirru --expect 'quote $ cursor $ decode-map-as (.unwrap-or (get states :cursor) ([])) (List respo.schema/CoordKey)' --code 'quote $ states $ decode-map-as states $ Map Dynamic Dynamic'
+          calcit edit schema 'app.comp.container/comp-novel-settings' --input-format cirru --code 'quote $ Fn T schema/NovelConfig (-> respo.schema/Component) (:generics T) (:features :io :state)'
+          calcit tree insert 'app.comp.container/comp-novel-settings' --path '3.1.0' --at before --input-format cirru --expect 'quote $ cursor $ decode-map-as (.unwrap-or (get states :cursor) ([])) (List respo.schema/CoordKey)' --code 'quote $ states $ decode-map-as states $ Map Dynamic Dynamic'
+          calcit edit format
+          calcit --check-only --all-defs --summary-only
+          calcit fix --workflow strict --verify --format json | jq -e '.data.workflow.status == "passed" and .diagnostics == []'
+          calcit analyze weak-types --only deprecated-call --summary-only --format json | jq -e '.data.summary.calls == 0'
+          calcit analyze weak-types --summary-only --format json
+          calcit test --require-match
+          yarn build
+          calcit --reload-fn respo.render.html/make-string js
+          node --test tests/*.test.mjs
+          git diff -- calcit.cirru > /tmp/toadflax-source.diff
+      - name: Save verified source
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: prepared-calcit-source
+          path: |
+            calcit.cirru
+            /tmp/toadflax-source.diff
+          if-no-files-found: error
+          retention-days: 3
