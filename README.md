@@ -72,7 +72,7 @@ HUD 和请求协议不变。官方 Linux 0.30.1 [准备 CI](https://github.com/M
 
 https://github.com/calcit-lang/respo-calcit-workflow
 
-使用配对的正式 Calcit/procs `0.44.0`，不要混用全局旧 CLI。安装 JS 依赖执行
+使用配对的正式 Calcit/procs `0.60.1`，不要混用全局旧 CLI。安装 JS 依赖执行
 `yarn install --immutable`。Calcit 模块的正式 tag 已声明在 `deps.cirru`；严格 Caps 安装、工具链和完整门禁由 Linux PR CI 验收。
 本地不执行 Caps（包括只读命令）或编译/检查/codegen/Snapshot mutation；只读 query/tree 视图允许，写入与完整门禁由官方 Linux 0.44.0 CI 执行。Node 24、Yarn 4.18.0、Vite 8.3.3。
 
