@@ -42,7 +42,7 @@
             -> $ List schema/ChatMessage
         'build-function-result-input $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn build-function-result-input (tool-name call-id result-text)
-            js-array $ js-object (:type |function_result) (:name tool-name) (:call_id call-id) (:result result-text)
+            calcit.js/js-array $ js-object (:type |function_result) (:name tool-name) (:call_id call-id) (:result result-text)
           :examples $ []
           :schema $ quote $ Fn String String String (-> JsObject) (:features :js-ffi)
         'build-v2-request $ %{} 'CodeEntry (:doc |)
@@ -52,13 +52,13 @@
                 :previous_interaction_id $ .unwrap prev-interaction-id
                 :input $ if
                   not $ blank? content
-                  js-array $ js-object (:type |text) (:text content)
+                  calcit.js/js-array $ js-object (:type |text) (:text content)
                   , js/undefined
                 :tools $ if (js-present? tools-list) tools-list js/undefined
               js-object (:model model)
                 :input $ if (empty? messages0)
-                  js-array $ js-object (:role |user)
-                    :content $ js-array $ js-object (:type |text) (:text content)
+                  calcit.js/js-array $ js-object (:role |user)
+                    :content $ calcit.js/js-array $ js-object (:type |text) (:text content)
                   -> messages0
                     filter $ fn (m)
                       not $ blank? $ decode-map-as (:content m) 'String
@@ -69,8 +69,8 @@
                           :role $ if
                             = :assistant $ :role m
                             , |model |user
-                          :content $ js-array $ js-object (:type |text) (:text msg-content)
-                    , to-js-data
+                          :content $ calcit.js/js-array $ js-object (:type |text) (:text msg-content)
+                    , calcit.js/to-js-data
                 :tools $ if (js-present? tools-list) tools-list js/undefined
           :examples $ []
           :schema $ quote $ Fn String String (List schema/ChatMessage) (Option String) (JsNullish JsObject) (Map String schema/Chapter) (Option String) (-> JsObject) (:features :js-ffi)
@@ -79,7 +79,7 @@
             variant cursor chapters novel-config state prompt-text search? think? tools d! *text *thinking-text current-chapter-id
             println "|call v2"
             if (js-nullish? @*gen-ai-new)
-              reset! *gen-ai-new $ new GoogleGenAI $ js-object
+              reset! *gen-ai-new $ calcit.js/new GoogleGenAI $ js-object
                 :apiKey $ get-gemini-key!
                 :httpOptions $ js-object $ :baseUrl |https://ja3.chenyong.life
             let
@@ -99,7 +99,7 @@
               d! $ app.schema/Op :states-merge cursor state $ {} (:answer None) (:thinking None) (:loading? true) (:done? false) (:messages messages1)
               let
                   request-obj $ build-v2-request model content messages0 prev-interaction-id tools-list chapters current-chapter-id
-                  interaction $ js-await $
+                  interaction $ calcit.js/js-await $
                     js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                     , .create request-obj
                   result $ extract-interaction-outputs interaction
@@ -111,7 +111,7 @@
                 println "|interaction result:" new-interaction-id |calls: $ .len function-calls
                 if
                   not $ empty? function-calls
-                  js-await $ run-agent-loop-v2! gen-ai model new-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text 10 tools-list
+                  calcit.js/js-await $ run-agent-loop-v2! gen-ai model new-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text 10 tools-list
                   d! $ app.schema/Op :states-merge cursor state $ {} (:answer answer-text) (:thinking None) (:loading? false) (:done? true)
                     :messages $ upsert-assistant-message messages1 answer-text None
                     :interaction-id new-interaction-id
@@ -126,24 +126,24 @@
             :features :io :js-ffi :state
             :async
         'chapter-tools-declarations $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ js-array
+          :code $ quote $ calcit.js/js-array
             js-object (:name |pause) (:description "|Pause and wait for user input")
               :parameters $ js-object (:type |object)
                 :properties $ js-object $ :message
                   js-object (:type |string) (:description "|Message for the user")
-                :required $ js-array |message
+                :required $ calcit.js/js-array |message
               :type |function
             js-object (:name |list-chapters) (:description "|List chapters in order")
               :parameters $ js-object (:type |object)
                 :properties $ js-object $ :includeSummaries
                   js-object (:type |boolean) (:description "|Include summaries") (:default true)
-                :required $ js-array
+                :required $ calcit.js/js-array
               :type |function
             js-object (:name |get-chapter) (:description "|Get chapter by id")
               :parameters $ js-object (:type |object)
                 :properties $ js-object $ :chapterId
                   js-object (:type |string) (:description "|Chapter id")
-                :required $ js-array |chapterId
+                :required $ calcit.js/js-array |chapterId
               :type |function
             js-object (:name |create-chapter)
               :description "|Create chapter meta (title and summary) only. Content must be confirmed and filled later."
@@ -152,9 +152,9 @@
                   :title $ js-object $ :type |string
                   :summary $ js-object $ :type |string
                   :position $ js-object (:type |string)
-                    :enum $ js-array |last
+                    :enum $ calcit.js/js-array |last
                     :default |last
-                :required $ js-array |title
+                :required $ calcit.js/js-array |title
               :type |function
             js-object (:name |create-chapter-after)
               :description "|Create chapter meta after specified chapter. Content must be confirmed and filled later."
@@ -163,7 +163,7 @@
                   :afterChapterId $ js-object $ :type |string
                   :title $ js-object $ :type |string
                   :summary $ js-object $ :type |string
-                :required $ js-array |afterChapterId |title
+                :required $ calcit.js/js-array |afterChapterId |title
               :type |function
             js-object (:name |update-chapter-content)
               :description "|Fill or update chapter body content once title and summary are confirmed."
@@ -171,7 +171,7 @@
                 :properties $ js-object
                   :chapterId $ js-object $ :type |string
                   :content $ js-object $ :type |string
-                :required $ js-array |chapterId |content
+                :required $ calcit.js/js-array |chapterId |content
               :type |function
             js-object (:name |update-chapter-meta) (:description "|Update chapter title and summary only")
               :parameters $ js-object (:type |object)
@@ -179,19 +179,19 @@
                   :chapterId $ js-object $ :type |string
                   :title $ js-object $ :type |string
                   :summary $ js-object $ :type |string
-                :required $ js-array |chapterId
+                :required $ calcit.js/js-array |chapterId
               :type |function
             js-object (:name |get-chapter-with-neighbors) (:description "|Get chapter and neighbor summaries")
               :parameters $ js-object (:type |object)
                 :properties $ js-object $ :chapterId
                   js-object $ :type |string
-                :required $ js-array |chapterId
+                :required $ calcit.js/js-array |chapterId
               :type |function
             js-object (:name |get-novel-config)
               :description "|Get overall novel settings like title and main summary"
               :parameters $ js-object (:type |object)
                 :properties $ js-object
-                :required $ js-array
+                :required $ calcit.js/js-array
               :type |function
           :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :js-ffi)
@@ -1189,7 +1189,7 @@
               do (js/console.warn "|Max rounds reached")
                 d! $ app.schema/Op :states-merge cursor state $ {} (:loading? false) (:done? true)
               let
-                  prev-interaction-response $ js-await $
+                  prev-interaction-response $ calcit.js/js-await $
                     js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                     , .get interaction-id
                   prev-interaction $ if
@@ -1215,12 +1215,12 @@
                       d! $ app.schema/Op :states-merge cursor state $ {} (:loading? false) (:done? true)
                       let
                           result-text $ decode-map-as
-                            js/JSON.stringify $ to-js-data tool-result
+                            js/JSON.stringify $ calcit.js/to-js-data tool-result
                             , 'String
                           followup-input $ build-function-result-input tool-name call-id result-text
                           followup-req $ js-object (:model model) (:previous_interaction_id new-interaction-id) (:input followup-input)
                             :tools $ if (js-nullish? tools) js/undefined tools
-                          followup-interaction $ js-await $
+                          followup-interaction $ calcit.js/js-await $
                             js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                             , .create followup-req
                           followup-result $ extract-interaction-outputs followup-interaction
@@ -1229,7 +1229,7 @@
                         d! $ app.schema/Op :states-merge cursor state $ {} (:answer final-text)
                           :messages $ upsert-assistant-message messages1 final-text None
                           :interaction-id final-interaction-id
-                        js-await $ run-agent-loop-v2! gen-ai model final-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text (dec max-rounds) tools
+                        calcit.js/js-await $ run-agent-loop-v2! gen-ai model final-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text (dec max-rounds) tools
             , &unit
           :examples $ []
           :schema $ quote $ Fn GenAiClient String String (Map String schema/Chapter) schema/NovelConfig
@@ -1734,7 +1734,7 @@
                 model0 model
               d! $ app.schema/Op :states cursor state1
               try
-                js-await $ call-genai-msg-v2! model0 cursor chapters0 novel-config state1 full-prompt search? think? tools d! *text *thinking-text current-id
+                calcit.js/js-await $ call-genai-msg-v2! model0 cursor chapters0 novel-config state1 full-prompt search? think? tools d! *text *thinking-text current-id
                 fn (e)
                   let
                       err-text $ str "|Failed to load: " e
@@ -1836,7 +1836,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println |Running-mode: $ if config/dev? |dev |release
-            when config/dev? $ load-console-formatter!
+            when config/dev? $ calcit.js/load-console-formatter!
             match
               browser/storage-get $ .unwrap $ get config/site :storage-key
               (:some content)
