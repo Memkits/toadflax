@@ -1,0 +1,69 @@
+name: Protected Toadflax type preparation
+on:
+  push:
+    branches: [protected/toadflax-navbar-types]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+      - name: Enable Yarn
+        run: corepack enable && corepack prepare yarn@4.18.0 --activate
+      - uses: calcit-lang/setup-calcit@v1.5.2
+        with:
+          tools: calcit,caps
+          caps-version: "0.1.2"
+          deps-file: deps.cirru
+      - name: Check base and resolve dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4eecfc1d82d372b04195288eef018f30129f9c38
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/protected-toadflax-navbar.yml
+          caps --strict --ci
+          yarn install --immutable
+          caps verify --toolchain
+      - name: Apply exact transaction
+        run: |
+          set -euo pipefail
+          calcit -v
+          calcit query config
+          calcit tree show app.comp.container/comp-top-bar --path '@3.2.1.2.1'
+          calcit tree show app.comp.container/comp-top-bar --path '@3.3.2.1.2.1'
+          cat > /tmp/toadflax-nav-tx.json <<'JSON'
+          [["tree", "replace", "app.comp.container/comp-top-bar", "--path", "@3.2.1.2.1", "--input-format", "cirru", "--code", "quote $ fn (e d!)\n  hint-fn $ Fn respo.schema/RespoEvent (Fn app.schema/Op (-> Unit) (:features :io :state)) (-> Unit) (:features :io :state)\n  d! $ app.schema/Op :router :home"], ["tree", "replace", "app.comp.container/comp-top-bar", "--path", "@3.3.2.1.2.1", "--input-format", "cirru", "--code", "quote $ fn (e d!)\n  hint-fn $ Fn respo.schema/RespoEvent (Fn app.schema/Op (-> Unit) (:features :io :state)) (-> Unit) (:features :io :state)\n  d! $ app.schema/Op :router :settings"]]
+          JSON
+          calcit edit transaction --file /tmp/toadflax-nav-tx.json --dry-run --format json > /tmp/toadflax-nav-preview.json
+          revision="$(jq -er .scoped_revision /tmp/toadflax-nav-preview.json)"
+          calcit edit transaction --file /tmp/toadflax-nav-tx.json --expect-revision "$revision" --format json > /tmp/toadflax-nav-applied.json
+          calcit edit format
+          calcit query def app.comp.container/comp-top-bar
+          git diff --check
+          git diff -- calcit.cirru > /tmp/toadflax-navbar.patch
+      - name: Run original gates and offline regression
+        run: |
+          set -euo pipefail
+          test ! -e compact.cirru && test ! -e package.cirru
+          calcit --check-only --all-defs
+          calcit fix --workflow strict --verify --format json | jq -e '.data.workflow.status == "passed" and .diagnostics == []'
+          calcit analyze weak-types --only deprecated-call --summary-only --format json | jq -e '.data.summary.calls == 0'
+          calcit test --require-match
+          yarn build
+          calcit --reload-fn respo.render.html/make-string js
+          node --test tests/*.test.mjs
+      - name: Save reviewed snapshot and patch
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: toadflax-navbar-candidate
+          path: |
+            calcit.cirru
+            /tmp/toadflax-navbar.patch
+            /tmp/toadflax-nav-preview.json
+          retention-days: 1
