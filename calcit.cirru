@@ -862,6 +862,10 @@
                 {}
                   :class-name $ str-spaced css/row-middle style-logo
                   :on-click $ fn (e d!)
+                    hint-fn $ Fn respo.schema/RespoEvent
+                      Fn schema/Op (-> Unit) (:features :io :state)
+                      -> Unit
+                      :features :io :state
                     d! $ app.schema/Op :router :home
                 comp-i :trello 20 |black
                 space-x 8
@@ -871,6 +875,10 @@
                 a
                   {} (:class-name css/link)
                     :on-click $ fn (e d!)
+                      hint-fn $ Fn respo.schema/RespoEvent
+                        Fn schema/Op (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :state
                       d! $ app.schema/Op :router :settings
                   <> "|Novel Settings"
           :examples $ []
