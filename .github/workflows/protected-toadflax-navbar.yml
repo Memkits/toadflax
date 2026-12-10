@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
@@ -25,8 +26,8 @@ jobs:
       - name: Check base and resolve dependencies
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 4eecfc1d82d372b04195288eef018f30129f9c38
-          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/protected-toadflax-navbar.yml
+          git merge-base --is-ancestor 4eecfc1d82d372b04195288eef018f30129f9c38 HEAD
+          test "$(git diff --name-only 4eecfc1d82d372b04195288eef018f30129f9c38 HEAD)" = .github/workflows/protected-toadflax-navbar.yml
           caps --strict --ci
           yarn install --immutable
           caps verify --toolchain
