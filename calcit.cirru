@@ -22,6 +22,10 @@
           :code $ quote $ defunion ChapterToolValue Bool String app.schema/Chapter app.schema/NovelConfig (Map Tag String)
             List $ Map Tag String
           :examples $ []
+        'FillEvent $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct FillEvent (:text String) (:submit? Bool)
+          :examples $ []
+          :schema $ quote StructDef
         'GenAiClient $ %{} 'CodeEntry (:doc |)
           :code $ quote $ deftrait GenAiClient (:interactions 'GenAiInteractions)
           :examples $ []
@@ -102,7 +106,7 @@
                   interaction $ calcit.js/js-await $
                     js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                     , .create request-obj
-                  result $ extract-interaction-outputs interaction
+                  result $ extract-interaction-outputs $ js-ffi.contract/expect-object |interaction interaction
                   answer-text $ :text result
                   function-calls $ :function-calls result
                   _ $ println "|[← LLM] Response - text:" (js-present? answer-text) |function-calls: $ .len function-calls
@@ -371,7 +375,12 @@
                 cursor $ decode-map-as
                   .unwrap-or (get states :cursor) ([])
                   List respo.schema/CoordKey
-                state $ schema/normalize-chat-state $ .unwrap-or (get states :data) ({})
+                state $ match (get states :data)
+                  (:some v)
+                    match v
+                      (schema/ChatState s) s
+                      _ schema/chat-state
+                  (:none) schema/chat-state
                 done? $ :done? state
                 messages $ :messages state
                 model $ :model state
@@ -392,26 +401,39 @@
                     :items $ map models-menu $ fn (entry)
                       let[] (value label) entry $ {} (:value value) (:display label)
                     :on-result $ fn (result d!)
-                      d! $ app.schema/Op :states cursor $ assoc state :model
-                        decode-map-as
-                          .unwrap-or (nth result 1) :gemini
-                          , 'Tag
+                      hint-fn $ Fn (List respo-alerts.schema/StateValue)
+                        Fn schema/Op (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :state
+                      let
+                          chosen $ match (nth result 1)
+                            (:some v)
+                              match v
+                                (Tag t) t
+                                _ :gemini
+                            (:none) :gemini
+                        d! $ app.schema/Op :states cursor $ assoc state :model chosen
+                      , &unit
                   , plugin-state-op
                 reply-plugin $ use-prompt-with (>> states :reply-prompt)
                   {} (:text |Follow-up) (:placeholder "|Enter your follow-up") (:multiline? true) (:button-text |Send)
                     :validator $ fn (text)
-                      hint-fn $ {} $ :args ([] 'String)
-                      if (blank? text) "|Please enter text" nil
+                      hint-fn $ Fn String $ -> (Option String)
+                      if (blank? text) (Some "|Please enter text") None
                   , plugin-state-op
                 generate-content-plugin $ use-prompt-with (>> states :generate-content)
                   {} (:title "|Generate Content") (:placeholder "|Describe what you want to generate") (:multiline? true) (:button-text |Generate)
                     :validator $ fn (text)
-                      hint-fn $ {} $ :args ([] 'String)
-                      if (blank? text) "|Please enter description" nil
+                      hint-fn $ Fn String $ -> (Option String)
+                      if (blank? text) (Some "|Please enter description") None
                   , plugin-state-op
-                message-box-state $ schema/normalize-message-box-state $ .unwrap-or
-                  get (>> states :message-box) :data
-                  {}
+                message-box-state $ match
+                  get (schema/sub-state states :message-box) :data
+                  (:some v)
+                    match v
+                      (schema/MessageBoxState s) s
+                      _ schema/message-box-state
+                  (:none) schema/message-box-state
                 sessions-plugin $ use-drawer-with (>> states :sessions-modal)
                   {} (:title "|History Sessions")
                     :style $ {} (:min-width "||max(320px,30vw)\"") (:max-width |80vw)
@@ -436,8 +458,8 @@
                 create-next-chapter-plugin $ use-prompt-with (>> states :create-next-chapter)
                   {} (:title "|Plan Next Chapter") (:placeholder "|Describe what you want for the next chapter") (:multiline? true) (:button-text |Plan)
                     :validator $ fn (text)
-                      hint-fn $ {} $ :args ([] 'String)
-                      if (blank? text) "|Please enter description" nil
+                      hint-fn $ Fn String $ -> (Option String)
+                      if (blank? text) (Some "|Please enter description") None
                   , plugin-state-op
                 novel-config $ :novel-config store
                 router $ :router store
@@ -445,171 +467,185 @@
                 {} $ :class-name $ str-spaced css/preset css/global css/column css/fullscreen style-app-global
                 comp-top-bar
                 if (= router :settings)
-                  comp-novel-settings (>> states :novel-settings) novel-config
-                  if (= router :home)
-                    div
-                      {} $ :class-name style-main-layout
-                      comp-chapter-sidebar chapters current-chapter-id
-                        fn (chapter-id d!)
-                          d! $ app.schema/Op :select-chapter chapter-id
-                        fn (d!)
-                          d! $ app.schema/Op :create-chapter
-                        fn (chapter-id d!)
-                          d! $ app.schema/Op :delete-chapter chapter-id
-                        fn (d!)
-                          let
-                              sorted $ get-sorted-chapters chapters
-                              last-ch $ last sorted
-                            .show create-next-chapter-plugin d! $ fn (text)
-                              hint-fn $ Fn String $ -> Unit
-                              let
-                                  prompt-with-context $ .fold last-ch
-                                    fn () $ str &newline &newline text
-                                    fn (chapter)
-                                      str |[previous-chapter-summary] (:summary chapter) &newline text
-                                submit-message! cursor chapters novel-config state prompt-with-context false false model d! current-chapter-id nil
-                              , &unit
-                          , &unit
-                      if (.some? current-chapter)
-                        comp-chapter-preview (.unwrap current-chapter)
-                          fn (d!)
-                            .show generate-content-plugin d! $ fn (text)
-                              hint-fn $ Fn String $ -> Unit
-                              submit-message! cursor chapters novel-config state text false false model d! current-chapter-id nil
-                              , &unit
-                            , &unit
-                        div
-                          {} $ :class-name style-empty-state
-                          <> "|Select a chapter to preview"
+                  assert-type
+                    comp-novel-settings (schema/sub-state states :novel-settings) novel-config
+                    , respo.schema/ChildNode
+                  assert-type
+                    if (= router :home)
                       div
-                        {} $ :class-name $ str-spaced css/column style-chat-panel
-                        div
-                          {} $ :class-name $ str-spaced css/column css/expand style-message-area
-                          div
-                            {}
-                              :class-name $ str-spaced css/row-parted
-                              :style $ {} $ :padding |8px
-                            div $ {}
-                            div
-                              {} (:class-name css/row-middle) (:title |History)
-                                :style $ {} $ :cursor :pointer
-                                :on-click $ fn (e d!)
-                                  hint-fn $ Fn respo.schema/RespoEvent
-                                    Fn schema/Op (-> Unit) (:features :io :state)
-                                    -> Unit
-                                  .show sessions-plugin d!
-                                  , &unit
-                              div
-                                {} $ :class-name style-history-button
-                                comp-i |clock 16 |currentColor
-                              space-x 4
-                              if
-                                > (.len sessions) 0
-                                Some $ <>
-                                  str $ .len sessions
-                                  str-spaced css/font-fancy style-history-count
-                                , None
-                          div
-                            {} $ :class-name $ str-spaced css/column style-message-list
-                            list->
-                              {} $ :class-name $ str-spaced css/column css/gap8
-                              -> messages $ map-indexed $ fn (idx msg)
-                                [] idx $ let
-                                    role $ :role msg
-                                    content $ :content msg
-                                    thinking $ .unwrap-or (:thinking msg) |
-                                  div
-                                    {} $ :class-name $ str-spaced style-message-item
-                                      if (= role :assistant) style-message-assistant style-message-user
-                                    div
-                                      {} $ :class-name style-message-role
-                                      <> $ if (= role :assistant) |Assistant |You
-                                    if
-                                      not $ blank? thinking
-                                      Some $ div
-                                        {} $ :class-name style-thinking
-                                        comp-md-block thinking $ {} $ :class-name style-md-content
-                                      , None
-                                    if (= role :assistant)
-                                      if (json-pattern? content)
-                                        pre $ {} (:class-name style-code-content) (:inner-text content)
-                                        comp-md-block content $ {} $ :class-name style-md-content
-                                      pre $ {} (:class-name style-message-text) (:inner-text content)
-                                    if
-                                      and (= role :assistant)
-                                        or done? $ not= idx $ dec (.len messages)
-                                      Some $ div
-                                        {} $ :class-name $ str-spaced css/row-middle css/gap8 style-message-actions
-                                        , nil $ comp-copy content
-                                      , None
-                            ; if
-                              and
-                                > (count messages) 0
-                                , done? $ not is-viewing-history?
-                              div
-                                {} $ :class-name $ str-spaced css/row-middle css/gap8 style-reply-actions
-                                button
-                                  {}
-                                    :class-name $ str-spaced css/button style-reply-button
-                                    :on-click $ fn (e d!)
-                                      .show reply-plugin d! $ fn (text)
-                                        hint-fn $ Fn String $ -> Unit
-                                        submit-message! cursor chapters novel-config state text (:search? message-box-state) (:think? message-box-state) model d! current-chapter-id nil
-                                        , &unit
-                                      , &unit
-                                  <> |Reply
-                              , nil
-                            div
-                              {} $ :class-name css/row-parted
-                              div
-                                {} $ :class-name $ str-spaced css/row-middle css/gap8
-                                if (:loading? state)
-                                  Some $ div
-                                    {} $ :style $ {} (:display :flex) (:justify-content :center) (:align-items :center) (:margin |8px)
-                                    comp-abort |Loading...
-                                  , None
-                              if done?
-                                Some $ div $ {}
-                                  :class-name $ str-spaced css/row-middle css/gap8
-                                , None
-                            if
-                              and
-                                > (.len messages) 0
-                                not is-viewing-history?
-                              Some $ div
-                                {}
-                                  :class-name $ str-spaced css/row
-                                  :style $ {} (:padding "|8px 0") (:margin-top |48px) (:justify-content :flex-end)
-                                a
-                                  {}
-                                    :class-name $ str-spaced css/link style-clear-button
-                                    :on-click $ fn (e d!)
-                                      hint-fn $ Fn respo.schema/RespoEvent
-                                        Fn schema/Op (-> Unit) (:features :io :state)
-                                        -> Unit
-                                      d! $ app.schema/Op :states-merge cursor state $ {}
-                                        :messages $ []
-                                  <> |Clear
-                              , None
-                        comp-message-box (>> states :message-box)
-                          a $ {}
-                            :inner-text $ to-string model
-                            :class-name $ str-spaced style-a-toggler
-                            :style $ {}
-                            :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
-                                Fn schema/Op (-> Unit) (:features :io :state)
-                                -> Unit
-                              ; d! $ :: :change-model
-                              .show model-plugin d!
-                              , &unit
-                          fn (text search? think? d!)
-                            submit-message! cursor chapters novel-config
-                              -> state (assoc :answer None) (assoc :thinking None) (assoc :done? false)
-                              , text search? think? model d! current-chapter-id nil
+                        {} $ :class-name style-main-layout
+                        comp-chapter-sidebar chapters current-chapter-id
+                          fn (chapter-id d!)
+                            d! $ app.schema/Op :select-chapter chapter-id
+                          fn (d!)
+                            d! $ app.schema/Op :create-chapter
+                          fn (chapter-id d!)
+                            d! $ app.schema/Op :delete-chapter chapter-id
+                          fn (d!)
+                            let
+                                sorted $ get-sorted-chapters chapters
+                                last-ch $ last sorted
+                              .show create-next-chapter-plugin d! $ fn (text)
+                                hint-fn $ Fn String $ -> Unit
+                                let
+                                    prompt-with-context $ .fold last-ch
+                                      fn () $ str &newline &newline text
+                                      fn (chapter)
+                                        str |[previous-chapter-summary] (:summary chapter) &newline text
+                                  submit-message! cursor chapters novel-config state prompt-with-context false false model d! current-chapter-id nil
+                                , &unit
                             , &unit
-                    div ({})
-                      <> $ str "|Unknown router: " router
+                        if (.some? current-chapter)
+                          assert-type
+                            comp-chapter-preview (.unwrap current-chapter)
+                              fn (d!)
+                                .show generate-content-plugin d! $ fn (text)
+                                  hint-fn $ Fn String $ -> Unit
+                                  submit-message! cursor chapters novel-config state text false false model d! current-chapter-id nil
+                                  , &unit
+                                , &unit
+                            , respo.schema/ChildNode
+                          assert-type
+                            div
+                              {} $ :class-name style-empty-state
+                              <> "|Select a chapter to preview"
+                            , respo.schema/ChildNode
+                        div
+                          {} $ :class-name $ str-spaced css/column style-chat-panel
+                          div
+                            {} $ :class-name $ str-spaced css/column css/expand style-message-area
+                            div
+                              {}
+                                :class-name $ str-spaced css/row-parted
+                                :style $ {} $ :padding |8px
+                              div $ {}
+                              div
+                                {} (:class-name css/row-middle) (:title |History)
+                                  :style $ {} $ :cursor :pointer
+                                  :on-click $ fn (e d!)
+                                    hint-fn $ Fn respo.schema/RespoEvent
+                                      Fn schema/Op (-> Unit) (:features :io :state)
+                                      -> Unit
+                                    .show sessions-plugin d!
+                                    , &unit
+                                div
+                                  {} $ :class-name style-history-button
+                                  comp-i |clock 16 |currentColor
+                                space-x 4
+                                if
+                                  > (.len sessions) 0
+                                  Some $ <>
+                                    str $ .len sessions
+                                    str-spaced css/font-fancy style-history-count
+                                  , None
+                            div
+                              {} $ :class-name $ str-spaced css/column style-message-list
+                              list->
+                                {} $ :class-name $ str-spaced css/column css/gap8
+                                -> messages $ map-indexed $ fn (idx msg)
+                                  [] idx $ let
+                                      role $ :role msg
+                                      content $ :content msg
+                                      thinking $ .unwrap-or (:thinking msg) |
+                                    div
+                                      {} $ :class-name $ str-spaced style-message-item
+                                        if (= role :assistant) style-message-assistant style-message-user
+                                      div
+                                        {} $ :class-name style-message-role
+                                        <> $ if (= role :assistant) |Assistant |You
+                                      if
+                                        not $ blank? thinking
+                                        Some $ div
+                                          {} $ :class-name style-thinking
+                                          comp-md-block thinking $ {} $ :class-name style-md-content
+                                        , None
+                                      if (= role :assistant)
+                                        if (json-pattern? content)
+                                          assert-type
+                                            pre $ {} (:class-name style-code-content) (:inner-text content)
+                                            , respo.schema/ChildNode
+                                          assert-type
+                                            comp-md-block content $ {} $ :class-name style-md-content
+                                            , respo.schema/ChildNode
+                                        assert-type
+                                          pre $ {} (:class-name style-message-text) (:inner-text content)
+                                          , respo.schema/ChildNode
+                                      if
+                                        and (= role :assistant)
+                                          or done? $ not= idx $ dec (.len messages)
+                                        Some $ div
+                                          {} $ :class-name $ str-spaced css/row-middle css/gap8 style-message-actions
+                                          , nil $ comp-copy content
+                                        , None
+                              ; if
+                                and
+                                  > (count messages) 0
+                                  , done? $ not is-viewing-history?
+                                div
+                                  {} $ :class-name $ str-spaced css/row-middle css/gap8 style-reply-actions
+                                  button
+                                    {}
+                                      :class-name $ str-spaced css/button style-reply-button
+                                      :on-click $ fn (e d!)
+                                        .show reply-plugin d! $ fn (text)
+                                          hint-fn $ Fn String $ -> Unit
+                                          submit-message! cursor chapters novel-config state text (:search? message-box-state) (:think? message-box-state) model d! current-chapter-id nil
+                                          , &unit
+                                        , &unit
+                                    <> |Reply
+                                , nil
+                              div
+                                {} $ :class-name css/row-parted
+                                div
+                                  {} $ :class-name $ str-spaced css/row-middle css/gap8
+                                  if (:loading? state)
+                                    Some $ div
+                                      {} $ :style $ {} (:display :flex) (:justify-content :center) (:align-items :center) (:margin |8px)
+                                      comp-abort |Loading...
+                                    , None
+                                if done?
+                                  Some $ div $ {}
+                                    :class-name $ str-spaced css/row-middle css/gap8
+                                  , None
+                              if
+                                and
+                                  > (.len messages) 0
+                                  not is-viewing-history?
+                                Some $ div
+                                  {}
+                                    :class-name $ str-spaced css/row
+                                    :style $ {} (:padding "|8px 0") (:margin-top |48px) (:justify-content :flex-end)
+                                  a
+                                    {}
+                                      :class-name $ str-spaced css/link style-clear-button
+                                      :on-click $ fn (e d!)
+                                        hint-fn $ Fn respo.schema/RespoEvent
+                                          Fn schema/Op (-> Unit) (:features :io :state)
+                                          -> Unit
+                                        d! $ app.schema/Op :states-merge cursor state $ {}
+                                          :messages $ []
+                                    <> |Clear
+                                , None
+                          comp-message-box (schema/sub-state states :message-box)
+                            a $ {}
+                              :inner-text $ to-string model
+                              :class-name $ str-spaced style-a-toggler
+                              :style $ {}
+                              :on-click $ fn (e d!)
+                                hint-fn $ Fn respo.schema/RespoEvent
+                                  Fn schema/Op (-> Unit) (:features :io :state)
+                                  -> Unit
+                                ; d! $ :: :change-model
+                                .show model-plugin d!
+                                , &unit
+                            fn (text search? think? d!)
+                              submit-message! cursor chapters novel-config
+                                -> state (assoc :answer None) (assoc :thinking None) (assoc :done? false)
+                                , text search? think? model d! current-chapter-id nil
+                              , &unit
+                      div ({})
+                        <> $ str "|Unknown router: " router
+                    , respo.schema/ChildNode
                 .render model-plugin
                 .render reply-plugin
                 .render generate-content-plugin
@@ -629,11 +665,19 @@
         'comp-message-box $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-message-box (states picker-el on-submit)
             let
-                states $ decode-map-as states $ Map Dynamic Dynamic
-                cursor $ decode-map-as
-                  .unwrap-or (get states :cursor) ([])
-                  List respo.schema/CoordKey
-                state $ schema/normalize-message-box-state $ .unwrap-or (get states :data) ({})
+                cursor $ match (get states :cursor)
+                  (:some v)
+                    match v
+                      (List xs) xs
+                      _ $ assert-type ([]) (List respo.schema/CoordKey)
+                  (:none)
+                    assert-type ([]) (List respo.schema/CoordKey)
+                state $ match (get states :data)
+                  (:some v)
+                    match v
+                      (schema/MessageBoxState s) s
+                      _ schema/message-box-state
+                  (:none) schema/message-box-state
                 content $ :content state
                 search? $ :search? state
                 think? $ :think? state
@@ -722,23 +766,28 @@
                               on-submit content search? think? d!
                               , &unit
           :examples $ []
-          :schema $ quote $ Fn T respo.schema/Element
+          :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) respo.schema/Element
             Fn String Bool Bool
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
-            :generics T
             :features :io :js-ffi :state
         'comp-novel-settings $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-novel-settings (states novel-config)
             let
-                states $ decode-map-as states $ Map Dynamic Dynamic
-                cursor $ decode-map-as
-                  .unwrap-or (get states :cursor) ([])
-                  List respo.schema/CoordKey
-                state $ .fold (get states :data)
-                  fn () novel-config
-                  fn (value) (schema/normalize-novel-config-or-default value)
+                cursor $ match (get states :cursor)
+                  (:some v)
+                    match v
+                      (List xs) xs
+                      _ $ assert-type ([]) (List respo.schema/CoordKey)
+                  (:none)
+                    assert-type ([]) (List respo.schema/CoordKey)
+                state $ match (get states :data)
+                  (:some v)
+                    match v
+                      (schema/NovelConfig s) s
+                      _ novel-config
+                  (:none) novel-config
               div
                 {} $ :class-name $ str-spaced css/column style-settings-page
                 div
@@ -783,7 +832,9 @@
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         println "|[Settings Save] Saving state:" state
-                        d! $ app.schema/Op :update-novel-config $ decode-map-as (&struct:to-map state) (Map Tag String)
+                        d! $ app.schema/Op :update-novel-config $ {}
+                          :title $ :title state
+                          :content $ :content state
                         d! $ app.schema/Op :router :home
                         , &unit
                     <> |Save
@@ -797,7 +848,7 @@
                         , &unit
                     <> |Cancel
           :examples $ []
-          :schema $ quote $ Fn T schema/NovelConfig (-> respo.schema/Component) (:generics T) (:features :io :state)
+          :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) schema/NovelConfig (-> respo.schema/Component) (:features :io :state)
         'comp-sessions-modal $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-sessions-modal (sessions on-select on-close)
             div
@@ -934,47 +985,55 @@
         'extract-interaction-outputs $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn extract-interaction-outputs (interaction)
             let
-                data $ sdk-object-data interaction
-                outputs $ decode-map-as
-                  .unwrap-or (get data :outputs) ([])
-                  List $ Map Tag Dynamic
-                text-output $ find outputs $ fn (output)
-                  =
-                    decode-map-as
-                      .unwrap $ get output :type
-                      , 'String
-                    , |text
-                function-calls $ map
-                  filter outputs $ fn (output)
-                    =
-                      decode-map-as
-                        .unwrap $ get output :type
-                        , 'String
-                      , |function_call
-                  fn (output)
-                    schema/ToolCall :name
-                      decode-map-as
-                        .unwrap $ get output :name
-                        , 'String
-                      , :arguments
-                        decode-map-as
-                          .unwrap $ get output :arguments
-                          Map Tag Dynamic
-                        , :id $ decode-map-as
-                          .unwrap $ get output :id
-                          , 'String
-              schema/InteractionResult :text
-                .fold text-output
-                  fn () |
-                  fn (output)
-                    decode-map-as
-                      .unwrap-or (get output :text) |
-                      , 'String
-                , :function-calls function-calls :interaction-id $ decode-map-as
-                  .unwrap $ get data :id
-                  , 'String
+                stringify-fn $ js-cast js/JSON.stringify $ Fn JsObject (-> String) (:features :js-ffi)
+                parsed $ match
+                  json:parse $ stringify-fn interaction
+                  (:ok jv) jv
+                  (:err msg) (raise msg)
+              match parsed
+                (:object data)
+                  let
+                      interaction-id $ json-field-str data |id |
+                      outputs $ match (get data |outputs)
+                        (:some v)
+                          match v
+                            (:array xs) xs
+                            _ $ assert-type ([]) (List JsonValue)
+                        (:none)
+                          assert-type ([]) (List JsonValue)
+                      text-output $ find outputs $ fn (output)
+                        match output
+                          (:object o)
+                            = (json-field-str o |type |) |text
+                          _ false
+                      function-calls $ foldl outputs
+                        assert-type ([]) (List schema/ToolCall)
+                        fn (acc output)
+                          match output
+                            (:object o)
+                              if
+                                = (json-field-str o |type |) |function_call
+                                let
+                                    args $ match (get o |arguments)
+                                      (:some av)
+                                        match av
+                                          (:object _) av
+                                          _ $ raise "|Expected map for :arguments"
+                                      (:none)
+                                        JsonValue :object $ {}
+                                  conj acc $ schema/ToolCall :name (json-field-str o |name |) :arguments args :id $ json-field-str o |id |
+                                , acc
+                            _ acc
+                      text-str $ match text-output
+                        (:some o)
+                          match o
+                            (:object m) (json-field-str m |text |)
+                            _ |
+                        (:none) |
+                    schema/InteractionResult :text text-str :function-calls function-calls :interaction-id interaction-id
+                _ $ raise "|Expected JSON object for interaction"
           :examples $ []
-          :schema $ quote $ Fn Dynamic (-> schema/InteractionResult) (:features :js-ffi)
+          :schema $ quote $ Fn JsObject (-> schema/InteractionResult) (:features :js-ffi)
         'generate-session-id $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn generate-session-id ()
             str $ :timestamp $ shared/date-now-snapshot
@@ -1014,7 +1073,9 @@
         'handle-chapter-tool-call $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn handle-chapter-tool-call (tool-name raw-args chapters d! novel-config) (println "|Tool call:" tool-name)
             let
-                args0 $ sdk-object-data raw-args
+                args0 $ match raw-args
+                  (:object m) m
+                  _ $ assert-type ({}) (Map String JsonValue)
                 chapters0 chapters
                 sorted-keys $ sort
                   &set:to-list $ keys chapters0
@@ -1043,31 +1104,19 @@
                     .assoc
                       .assoc empty-chapter-tool-result :previous $ encode-tool-neighbor previous
                       , :next $ encode-tool-neighbor next
-                title $ decode-map-as
-                  .unwrap-or (read-field args0 :title) |Untitled
-                  , 'String
-                summary $ decode-map-as
-                  .unwrap-or (read-field args0 :summary) |
-                  , 'String
-                content0 $ decode-map-as
-                  .unwrap-or (read-field args0 :content) |
-                  , 'String
-                chapter-id $ decode-map-as
-                  .fold (read-field args0 :chapterId)
-                    fn () $ .unwrap-or (read-field args0 :chapter_id) |
-                    fn (present) present
-                  , 'String
-                after-id $ decode-map-as
-                  .fold (read-field args0 :afterChapterId)
-                    fn () $ .unwrap-or (read-field args0 :after_chapter_id) |
-                    fn (present) present
-                  , 'String
+                title $ json-field-str args0 |title |Untitled
+                summary $ json-field-str args0 |summary |
+                content0 $ json-field-str args0 |content |
+                chapter-id $ let
+                    v $ json-field-str args0 |chapterId |
+                  if (blank? v) (json-field-str args0 |chapter_id |) v
+                after-id $ let
+                    v $ json-field-str args0 |afterChapterId |
+                  if (blank? v) (json-field-str args0 |after_chapter_id |) v
               println "|[Tool Args] novel-config:" novel-config
               cond
                   = tool-name |pause
-                  .assoc (.assoc empty-chapter-tool-result :ok? true) :message $ decode-map-as
-                    .unwrap-or (read-field args0 :message) "|Pause requested"
-                    , 'String
+                  .assoc (.assoc empty-chapter-tool-result :ok? true) :message $ json-field-str args0 |message "|Pause requested"
                 (= tool-name |list-chapters)
                   .assoc (.assoc empty-chapter-tool-result :ok? true) :chapters $ map sorted-keys $ fn (k)
                     let
@@ -1111,17 +1160,21 @@
                     .assoc empty-chapter-tool-result :ok? true
                 (= tool-name |update-chapter-meta)
                   let
-                      title1 $ read-field args0 :title
-                      summary1 $ read-field args0 :summary
-                      updates $ .merge
-                        if
-                          not $ .none? title1
-                          {} $ :title $ decode-map-as (.unwrap title1) 'String
-                          {}
-                        if
-                          not $ .none? summary1
-                          {} $ :summary $ decode-map-as (.unwrap summary1) 'String
-                          {}
+                      updates0 $ assert-type ({}) (Map Tag String)
+                      updates1 $ match (get args0 |title)
+                        (:some v)
+                          match v
+                            (:string s) (.assoc updates0 :title s)
+                            (:null) updates0
+                            _ $ raise "|Expected string for field: title"
+                        (:none) updates0
+                      updates $ match (get args0 |summary)
+                        (:some v)
+                          match v
+                            (:string s) (.assoc updates1 :summary s)
+                            (:null) updates1
+                            _ $ raise "|Expected string for field: summary"
+                        (:none) updates1
                     d! $ app.schema/Op :update-chapter chapter-id updates
                     .assoc empty-chapter-tool-result :ok? true
                 (= tool-name |get-chapter-with-neighbors)
@@ -1135,16 +1188,32 @@
                   .assoc (.assoc empty-chapter-tool-result :ok? true) :config novel-config
                 true $ .assoc (.assoc empty-chapter-tool-result :ok? false) :error "|Unknown tool"
           :examples $ []
-          :schema $ quote $ Fn String Dynamic (Map String schema/Chapter)
+          :schema $ quote $ Fn String JsonValue (Map String schema/Chapter)
             Fn schema/Op (-> Unit) (:features :io :state)
             , schema/NovelConfig
               -> $ Map Tag $ JsNullish ChapterToolValue
               :features :io :js-ffi :state
+        'json-field-str $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn json-field-str (entries key default-val)
+            match (get entries key)
+              (:some v)
+                match v
+                  (:string s) s
+                  (:null) default-val
+                  _ $ raise $ str "|Expected string for field: " key
+              (:none) default-val
+          :examples $ []
+          :schema $ quote $ Fn (Map String JsonValue) String String (-> String)
         'json-pattern? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn json-pattern? (text)
             or (starts-with? text |{) (starts-with? text |[)
           :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
+        'make-fill-event $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn make-fill-event (text submit?)
+            any:box $ FillEvent :text text :submit? submit?
+          :examples $ []
+          :schema $ quote $ Fn String Bool (-> Any)
         'models-menu $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def models-menu
             [] ([] :gemini-flash "|Gemini Flash 3") ([] :gemini-pro "|Gemini Pro 3") ([] :gemini-flash-lite "|Gemini Flash Lite 2.5")
@@ -1152,26 +1221,22 @@
           :schema $ quote $ List (Tuple Tag String)
         'on-fill $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-fill (cursor state on-submit)
-            %{} respo.schema/RespoListener (:name :on-fill)
-              :handler $ fn (event dispatch!)
-                hint-fn $ Fn AnyEnum
-                  Fn schema/Op (-> Unit) (:features :io :state)
-                  -> Unit
-                  :features :io :state
-                match event $
-                  :fill-text info
+            respo.schema/RespoListener :name :on-fill :handler $ fn (event dispatch!)
+              hint-fn $ Fn Any
+                Fn schema/Op (-> Unit) (:features :io :state)
+                -> Unit
+                :features :io :state
+              match (any:downcast event FillEvent)
+                (:some info)
                   let
-                      text $ decode-map-as
-                        .unwrap $ read-field info :text
-                        , 'String
-                      submit? $ decode-map-as
-                        .unwrap-or (read-field info :submit?) true
-                        , 'Bool
+                      text $ :text info
+                      submit? $ :submit? info
                       search? $ :search? state
                       think? $ :think? state
                     dispatch! $ app.schema/Op :states cursor $ assoc state :content text
                     when submit? $ on-submit text search? think? dispatch!
-                , &unit
+                    , &unit
+                (:none) &unit
           :examples $ []
           :schema $ quote $ Fn (List respo.schema/CoordKey) schema/MessageBoxState
             Fn String Bool Bool
@@ -1186,9 +1251,21 @@
           :schema $ quote $ Fn Tag (-> String)
         'plugin-state-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn plugin-state-op (cursor state)
-            app.schema/Op :legacy-states cursor $ decode-map-as state $ Map Tag Dynamic
+            let
+                init $ assert-type ({}) (Map respo.schema/CoordKey schema/StoreState)
+                converted $ foldl (to-pairs state) init $ fn (acc pair)
+                  let
+                      k $ nth pair 0
+                      v $ nth pair 1
+                    match v
+                      (Bool b) (.assoc acc k b)
+                      (Number n) (.assoc acc k n)
+                      (String s) (.assoc acc k s)
+                      (Tag t) (.assoc acc k t)
+                      _ acc
+              app.schema/Op :legacy-states cursor converted
           :examples $ []
-          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> schema/Op)
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo-alerts.schema/StateValue) (-> schema/Op)
         'run-agent-loop-v2! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn run-agent-loop-v2!
             gen-ai model interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text max-rounds tools
@@ -1202,8 +1279,8 @@
                     , .get interaction-id
                   prev-interaction $ if
                     js-present? $ .-interaction prev-interaction-response
-                    .-interaction prev-interaction-response
-                    , prev-interaction-response
+                    js-ffi.contract/expect-object |interaction $ .-interaction prev-interaction-response
+                    js-ffi.contract/expect-object |interaction-response prev-interaction-response
                   result $ extract-interaction-outputs prev-interaction
                   function-calls $ :function-calls result
                   new-interaction-id $ :interaction-id result
@@ -1231,7 +1308,7 @@
                           followup-interaction $ calcit.js/js-await $
                             js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                             , .create followup-req
-                          followup-result $ extract-interaction-outputs followup-interaction
+                          followup-result $ extract-interaction-outputs $ js-ffi.contract/expect-object |next-interaction followup-interaction
                           final-text $ :text followup-result
                           final-interaction-id $ :interaction-id followup-result
                         d! $ app.schema/Op :states-merge cursor state $ {} (:answer final-text)
@@ -1255,18 +1332,6 @@
                 assoc store :sessions $ append (:sessions store) session
           :examples $ []
           :schema $ quote $ Fn schema/Store schema/ChatState (-> schema/Store)
-        'sdk-object-data $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn sdk-object-data (raw)
-            if (map? raw)
-              decode-map-as raw $ Map Tag Dynamic
-              decode-map-as
-                json-parse $ if (string? raw) raw $ decode-map-as (js/JSON.stringify raw) 'String
-                Map Tag Dynamic
-          :examples $ []
-          :schema $ quote $ Fn Dynamic
-            -> $ Map Tag Dynamic
-            :features :js-ffi
-            :open :decode
         'style-a-toggler $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-a-toggler
             {}
@@ -1741,9 +1806,10 @@
                 *thinking-text $ ref |
                 model0 model
               d! $ app.schema/Op :states cursor state1
-              try
-                calcit.js/js-await $ call-genai-msg-v2! model0 cursor chapters0 novel-config state1 full-prompt search? think? tools d! *text *thinking-text current-id
-                fn (e)
+              match
+                try-js $ calcit.js/js-await $ call-genai-msg-v2! model0 cursor chapters0 novel-config state1 full-prompt search? think? tools d! *text *thinking-text current-id
+                (:ok _) &unit
+                (:err e)
                   let
                       err-text $ str "|Failed to load: " e
                     d! $ app.schema/Op :states cursor $ -> state0
@@ -1751,6 +1817,7 @@
                       assoc :loading? false
                       assoc :done? true
                       assoc :messages $ upsert-assistant-message messages0 err-text None
+                    , &unit
             , &unit
           :examples $ []
           :schema $ quote $ Fn (List respo.schema/CoordKey) (Map String schema/Chapter) schema/NovelConfig schema/ChatState String Bool Bool Tag
@@ -1818,7 +1885,7 @@
           :schema $ quote $ Ref (typed/State schema/Op schema/Store)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
-            reset! *reel $ typed/record-op updater (deref *reel) (schema/decode-op op) (generate-id!)
+            reset! *reel $ typed/record-op updater (deref *reel) op (generate-id!)
               :timestamp $ shared/date-now-snapshot
             , &unit
           :examples $ []
@@ -1834,9 +1901,11 @@
             browser/add-event-listener! |dblclick $ fn (event) (event .prevent-default!)
             js/window.addEventListener |wheel
               fn (event)
+                hint-fn $ Fn JsObject (-> Unit) (:features :js-ffi)
                 let
                     mouse $ js-cast event 'js-ffi.browser/MouseEventHost
                   when (.-ctrl-key? mouse) (mouse .prevent-default!)
+                  , &unit
               js-object $ :passive false
             , &unit
           :examples $ []
@@ -1848,7 +1917,7 @@
             match
               browser/storage-get $ .unwrap $ get config/site :storage-key
               (:some content)
-                dispatch! $ app.schema/Op :hydrate-storage $ schema/data-map (parse-cirru-edn content)
+                dispatch! $ app.schema/Op :hydrate-storage $ schema/parse-store content
               (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (reel prev) (render-app!)
@@ -1882,8 +1951,12 @@
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                let
+                    hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
+                  hud-str! |ok~ |Ok
+              let
+                  hud-val! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :io :js-ffi)
+                hud-val! |error build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -1967,9 +2040,9 @@
             :update-novel-config $ Map Tag String
             :router Tag
             :states (List respo.schema/CoordKey) UiState
-            :legacy-states (List respo.schema/CoordKey) (Map Tag Dynamic)
+            :legacy-states (List respo.schema/CoordKey) (Map respo.schema/CoordKey StoreState)
             :states-merge (List respo.schema/CoordKey) app.schema/ChatState $ Map Tag app.schema/ChatPatchValue
-            :hydrate-storage $ Map Tag Dynamic
+            :hydrate-storage app.schema/Store
             :save-session app.schema/ChatState
             :session Tag String
             :remove-session String
@@ -1983,7 +2056,7 @@
           :schema $ quote EnumDef
         'Store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Store
-            :states $ Map respo.schema/CoordKey Dynamic
+            :states $ Map respo.schema/CoordKey app.schema/StoreState
             :sessions $ List app.schema/ChatSession
             :current-session-id $ Option String
             :model $ Option Tag
@@ -1993,102 +2066,293 @@
             :novel-config app.schema/NovelConfig
           :examples $ []
           :schema $ quote StructDef
+        'StoreState $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StoreState Bool Number String Tag (List respo.schema/CoordKey) UiState (Map respo.schema/CoordKey StoreState)
+          :examples $ []
+          :schema $ quote UnionDef
         'ToolCall $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct ToolCall (:name String)
-            :arguments $ Map Tag Dynamic
-            :id String
+          :code $ quote $ defstruct ToolCall (:name String) (:arguments JsonValue) (:id String)
           :examples $ []
           :schema $ quote StructDef
         'UiState $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion UiState ChatState MessageBoxState NovelConfig
           :examples $ []
           :schema $ quote UnionDef
+        'apply-chat-patch $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn apply-chat-patch (state changes)
+            let
+                answer $ match (get changes :answer)
+                  (:some v)
+                    match v
+                      (Option o) o
+                      (String s) (Some s)
+                      _ $ :answer state
+                  (:none) (:answer state)
+                thinking $ match (get changes :thinking)
+                  (:some v)
+                    match v
+                      (Option o) o
+                      (String s) (Some s)
+                      _ $ :thinking state
+                  (:none) (:thinking state)
+                loading? $ match (get changes :loading?)
+                  (:some v)
+                    match v
+                      (Bool b) b
+                      _ $ :loading? state
+                  (:none) (:loading? state)
+                done? $ match (get changes :done?)
+                  (:some v)
+                    match v
+                      (Bool b) b
+                      _ $ :done? state
+                  (:none) (:done? state)
+                messages $ match (get changes :messages)
+                  (:some v)
+                    match v
+                      (List ms) ms
+                      _ $ :messages state
+                  (:none) (:messages state)
+                interaction-id $ match (get changes :interaction-id)
+                  (:some v)
+                    match v
+                      (Option o) o
+                      (String s) (Some s)
+                      _ $ :interaction-id state
+                  (:none) (:interaction-id state)
+                model $ match (get changes :model)
+                  (:some v)
+                    match v
+                      (Tag t) t
+                      _ $ :model state
+                  (:none) (:model state)
+              ChatState :answer answer :thinking thinking :loading? loading? :done? done? :messages messages :interaction-id interaction-id :model model
+          :examples $ []
+          :schema $ quote $ Fn ChatState (Map Tag ChatPatchValue) (-> ChatState)
         'chat-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def chat-state
             ChatState :answer None :thinking None :loading? false :done? false :messages ([]) :interaction-id None :model :gemini
           :examples $ []
           :schema $ quote ChatState
-        'data-map $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn data-map (raw)
-            decode-map-as
-              cond
-                  map? raw
-                  , raw
-                (struct? raw) (&struct:to-map raw)
-                true $ raise |Expected-record-map
-              Map Tag Dynamic
-          :examples $ []
-          :schema $ quote $ Fn T
-            -> $ Map Tag Dynamic
-            :generics T
-            :open :decode
-        'decode-op $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn decode-op (op)
-            match op
-              (:update-novel-config value)
-                Op :update-novel-config $ decode-map-as (data-map value) (Map Tag String)
-              (:router value)
-                Op :router $ decode-map-as value 'Tag
-              (:states cursor value)
+        'decode-chapter-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-chapter-edn (raw fallback-key)
+            match raw
+              (:map entries)
                 let
-                    path $ decode-map-as cursor $ List respo.schema/CoordKey
-                  if (map? value)
-                    Op :legacy-states path $ decode-map-as value $ Map Tag Dynamic
-                    Op :states path $ decode-map-as value UiState
-              (:legacy-states cursor value)
-                Op :legacy-states
-                  decode-map-as cursor $ List respo.schema/CoordKey
-                  decode-map-as value $ Map Tag Dynamic
-              (:states-merge cursor state changes)
-                Op :states-merge
-                  decode-map-as cursor $ List respo.schema/CoordKey
-                  normalize-chat-state state
-                  decode-map-as
-                    -> (data-map changes)
-                      normalize-optional-field :answer $ fn (value) (decode-map-as value String)
-                      normalize-optional-field :thinking $ fn (value) (decode-map-as value String)
-                      normalize-optional-field :interaction-id $ fn (value) (decode-map-as value String)
-                    Map Tag app.schema/ChatPatchValue
-              (:hydrate-storage value)
-                Op :hydrate-storage $ data-map value
-              (:save-session state)
-                Op :save-session $ normalize-chat-state state
-              (:session mode id)
-                Op :session (decode-map-as mode 'Tag) (decode-map-as id 'String)
-              (:remove-session id)
-                Op :remove-session $ decode-map-as id 'String
-              (:create-chapter) (Op :create-chapter)
-              (:create-chapter-with title summary content)
-                Op :create-chapter-with (decode-map-as title 'String) (decode-map-as summary 'String) (decode-map-as content 'String)
-              (:create-chapter-after key title summary content)
-                Op :create-chapter-after (decode-map-as key 'String) (decode-map-as title 'String) (decode-map-as summary 'String) (decode-map-as content 'String)
-              (:select-chapter id)
-                Op :select-chapter $ decode-map-as id 'String
-              (:delete-chapter id)
-                Op :delete-chapter $ decode-map-as id 'String
-              (:update-chapter id changes)
-                Op :update-chapter (decode-map-as id 'String)
-                  decode-map-as changes $ Map Tag String
-              _ $ raise "|Unknown application operation"
+                    order-key $ match
+                      get entries $ EdnValue :tag |order-key
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ fallback-key
+                      (:none) fallback-key
+                    id $ match
+                      get entries $ EdnValue :tag |id
+                      (:some v)
+                        match v
+                          (:string s) (Some s)
+                          _ None
+                      (:none) None
+                    title $ match
+                      get entries $ EdnValue :tag |title
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                    summary $ match
+                      get entries $ EdnValue :tag |summary
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                    content $ match
+                      get entries $ EdnValue :tag |content
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                  Chapter :order-key order-key :id id :title title :summary summary :content content
+              _ $ Chapter :order-key fallback-key :id None :title | :summary | :content |
           :examples $ []
-          :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |legacy-chat-patch-keeps-explicit-clears)
-            :code $ quote $ let
-                input $ {} (:answer nil) (:loading? false)
-                  :messages $ []
-                op $ decode-op $ :: :states-merge ([] :chat) chat-state input
-              match op
-                (:states-merge cursor state patch)
-                  do
-                    assert= ([] :chat) cursor
-                    assert= chat-state state
-                    assert= (Some None) (get patch :answer)
-                    assert= (Some false) (get patch :loading?)
-                    assert=
-                      Some $ []
-                      get patch :messages
-                    assert= None $ get patch :thinking
-                _ $ raise |unexpected-operation
+          :schema $ quote $ Fn EdnValue String (-> Chapter)
+        'decode-chat-message-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-chat-message-edn (raw)
+            match raw
+              (:map entries)
+                let
+                    role $ match
+                      get entries $ EdnValue :tag |role
+                      (:some v)
+                        match v
+                          (:tag s) (to-tag s)
+                          (:string s) (to-tag s)
+                          _ :user
+                      (:none) :user
+                    content $ match
+                      get entries $ EdnValue :tag |content
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                    thinking $ match
+                      get entries $ EdnValue :tag |thinking
+                      (:some v)
+                        match v
+                          (:string s) (Some s)
+                          _ None
+                      (:none) None
+                  ChatMessage :role role :content content :thinking thinking
+              _ $ ChatMessage :role :user :content | :thinking None
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> ChatMessage)
+        'decode-chat-session-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-chat-session-edn (raw)
+            match raw
+              (:map entries)
+                let
+                    id $ match
+                      get entries $ EdnValue :tag |id
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                    created-at $ match
+                      get entries $ EdnValue :tag |created-at
+                      (:some v)
+                        match v
+                          (:number n) n
+                          _ 0
+                      (:none) 0
+                    messages $ match
+                      get entries $ EdnValue :tag |messages
+                      (:some v)
+                        match v
+                          (:list xs) (map xs decode-chat-message-edn)
+                          _ $ assert-type ([]) (List ChatMessage)
+                      (:none)
+                        assert-type ([]) (List ChatMessage)
+                    model $ match
+                      get entries $ EdnValue :tag |model
+                      (:some v)
+                        match v
+                          (:tag s) (to-tag s)
+                          (:string s) (to-tag s)
+                          _ :gemini
+                      (:none) :gemini
+                    preview $ match
+                      get entries $ EdnValue :tag |preview
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ |
+                      (:none) |
+                    is-history? $ match
+                      get entries $ EdnValue :tag |is-history?
+                      (:some v)
+                        match v
+                          (:bool b) b
+                          _ false
+                      (:none) false
+                  ChatSession :id id :created-at created-at :messages messages :model model :preview preview :is-history? is-history?
+              _ $ ChatSession :id | :created-at 0 :messages ([]) :model :gemini :preview | :is-history? false
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> ChatSession)
+        'decode-novel-config-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-novel-config-edn (raw)
+            match raw
+              (:map entries)
+                let
+                    title $ match
+                      get entries $ EdnValue :tag |title
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ $ :title novel-config
+                      (:none) (:title novel-config)
+                    content $ match
+                      get entries $ EdnValue :tag |content
+                      (:some v)
+                        match v
+                          (:string s) s
+                          _ $ :content novel-config
+                      (:none) (:content novel-config)
+                  NovelConfig :title title :content content
+              _ novel-config
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> NovelConfig)
+        'decode-store-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-store-edn (raw)
+            match raw
+              (:map entries)
+                let
+                    sessions $ match
+                      get entries $ EdnValue :tag |sessions
+                      (:some v)
+                        match v
+                          (:list xs) (map xs decode-chat-session-edn)
+                          _ $ assert-type ([]) (List ChatSession)
+                      (:none)
+                        assert-type ([]) (List ChatSession)
+                    chapters $ match
+                      get entries $ EdnValue :tag |chapters
+                      (:some v)
+                        match v
+                          (:map ch-entries)
+                            let
+                                init $ assert-type ({}) (Map String Chapter)
+                              foldl (to-pairs ch-entries) init $ fn (acc pair)
+                                match (nth pair 0)
+                                  (:string k)
+                                    .assoc acc k $ decode-chapter-edn (nth pair 1) k
+                                  _ acc
+                          _ $ assert-type ({}) (Map String Chapter)
+                      (:none)
+                        assert-type ({}) (Map String Chapter)
+                    current-session-id $ match
+                      get entries $ EdnValue :tag |current-session-id
+                      (:some v)
+                        match v
+                          (:string s) (Some s)
+                          _ None
+                      (:none) None
+                    current-chapter-id $ match
+                      get entries $ EdnValue :tag |current-chapter-id
+                      (:some v)
+                        match v
+                          (:string s) (Some s)
+                          _ None
+                      (:none) None
+                    model $ match
+                      get entries $ EdnValue :tag |model
+                      (:some v)
+                        match v
+                          (:tag s)
+                            Some $ to-tag s
+                          (:string s)
+                            Some $ to-tag s
+                          _ None
+                      (:none) None
+                    router $ match
+                      get entries $ EdnValue :tag |router
+                      (:some v)
+                        match v
+                          (:tag s) (to-tag s)
+                          (:string s) (to-tag s)
+                          _ :home
+                      (:none) :home
+                    config $ match
+                      get entries $ EdnValue :tag |novel-config
+                      (:some v) (decode-novel-config-edn v)
+                      (:none) novel-config
+                  Store :states ({}) :sessions sessions :current-session-id current-session-id :model model :chapters chapters :current-chapter-id current-chapter-id :router router :novel-config config
+              _ store
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> Store)
         'empty-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def empty-records ([])
           :examples $ []
@@ -2103,308 +2367,88 @@
           :examples $ []
           :schema $ quote $ Fn
             -> $ typed/State Op Store
-        'normalize-chapter $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-chapter (raw key)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    Chapter typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition Chapter)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :Chapter $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  decode-map-as
-                    -> (data-map raw) (assoc :order-key key)
-                      normalize-optional-field :id $ fn (value) (decode-map-as value 'String)
-                    , 'Chapter
-          :examples $ []
-          :schema $ quote $ Fn T String (-> Chapter) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-chat-message $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-chat-message (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    ChatMessage typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition ChatMessage)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :ChatMessage $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  decode-map-as
-                    normalize-optional-field (data-map raw) :thinking $ fn (value) (decode-map-as value 'String)
-                    , 'ChatMessage
-          :examples $ []
-          :schema $ quote $ Fn T (-> ChatMessage) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-chat-session $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-chat-session (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    ChatSession typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition ChatSession)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :ChatSession $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  let
-                      data $ data-map raw
-                      messages $ map
-                        decode-map-as
-                          .unwrap-or (get data :messages) ([])
-                          List Dynamic
-                        fn (message) (normalize-chat-message message)
-                    decode-map-as (assoc data :messages messages) ChatSession
-          :examples $ []
-          :schema $ quote $ Fn T (-> ChatSession) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-chat-state $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-chat-state (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    ChatState typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition ChatState)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :ChatState $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  let
-                      data $ .merge (&struct:to-map chat-state)
-                        if (nil? raw) ({}) (data-map raw)
-                      messages $ map
-                        decode-map-as
-                          .unwrap-or (get data :messages) ([])
-                          List Dynamic
-                        fn (message) (normalize-chat-message message)
-                    decode-map-as
-                      -> data
-                        normalize-optional-field :answer $ fn (value) (decode-map-as value 'String)
-                        normalize-optional-field :thinking $ fn (value) (decode-map-as value 'String)
-                        normalize-optional-field :interaction-id $ fn (value) (decode-map-as value 'String)
-                        assoc :messages messages
-                      , ChatState
-          :examples $ []
-          :schema $ quote $ Fn T (-> ChatState) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-message-box-state $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-message-box-state (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    MessageBoxState typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition MessageBoxState)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :MessageBoxState $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  decode-map-as
-                    .merge (&struct:to-map message-box-state)
-                      if (nil? raw) ({}) (data-map raw)
-                    , 'MessageBoxState
-          :examples $ []
-          :schema $ quote $ Fn T (-> MessageBoxState) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-novel-config $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-novel-config (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    NovelConfig typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition NovelConfig)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :NovelConfig $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  decode-map-as
-                    .merge (&struct:to-map novel-config) (data-map raw)
-                    , 'NovelConfig
-          :examples $ []
-          :schema $ quote $ Fn T (-> NovelConfig) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-novel-config-or-default $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-novel-config-or-default (raw)
-            if (nil? raw) novel-config $ normalize-novel-config raw
-          :examples $ []
-          :schema $ quote $ Fn T (-> NovelConfig) (:generics T) (:features :js-ffi) (:open :decode)
-        'normalize-optional-field $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-optional-field (data key decode)
-            .fold (get data key)
-              fn () data
-              fn (raw)
-                assoc data key $ cond
-                    nil? raw
-                    , None
-                  (enum? raw)
-                    match raw
-                      (:none) None
-                      (:some value)
-                        Some $ decode value
-                      _ $ raise |Invalid-optional-field
-                  true $ Some $ decode raw
-          :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Tag
-            Fn Dynamic $ -> T
-            -> $ Map Tag Dynamic
-            :generics T
-            :open :decode
-        'normalize-store $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn normalize-store (raw)
-            let
-                current $ if (struct? raw)
-                  struct-match raw
-                    Store typed $ if
-                      match (struct-definition typed)
-                        (:some definition) (identical? definition Store)
-                        (:none) false
-                      Some typed
-                      , None
-                    _ other $ if
-                      = :Store $ &struct:get-name other
-                      , None $ raise "|Unexpected record kind"
-                  , None
-              match current
-                (:some typed) typed
-                (:none)
-                  let
-                      data $ .merge (&struct:to-map store) (data-map raw)
-                      sessions $ map
-                        decode-map-as
-                          .unwrap-or (get data :sessions) ([])
-                          List Dynamic
-                        fn (session) (normalize-chat-session session)
-                      chapters $ filter-map-kv
-                        decode-map-as
-                          .unwrap-or (get data :chapters) ({})
-                          Map String Dynamic
-                        fn (key chapter)
-                          MapEntryDecision :keep key $ normalize-chapter chapter key
-                      config $ .fold (get data :novel-config)
-                        fn () novel-config
-                        fn (value) (normalize-novel-config value)
-                    decode-map-as
-                      -> data
-                        normalize-optional-field :current-session-id $ fn (value) (decode-map-as value 'String)
-                        normalize-optional-field :current-chapter-id $ fn (value) (decode-map-as value 'String)
-                        normalize-optional-field :model $ fn (value) (decode-map-as value 'Tag)
-                        assoc :sessions sessions
-                        assoc :chapters chapters
-                        assoc :novel-config config
-                      , Store
-          :examples $ []
-          :schema $ quote $ Fn T (-> Store) (:generics T) (:features :js-ffi) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |legacy-map-struct-roundtrip)
-            :code $ quote $ let
-                legacy $ {}
-                  :states $ {} $ :cursor ([])
-                  :sessions $ [] $ {} (:id |fixture) (:created-at 0)
-                    :messages $ [] $ {} (:role :user) (:content "|合成 中文")
-                    :model :gemini
-                    :preview "|合成"
-                    :is-history? false
-                  :current-session-id nil
-                  :model nil
-                  :chapters $ {} $ |T
-                    {} (:id |T) (:title "|标题") (:summary "|摘要") (:content "|正文")
-                  :current-chapter-id nil
-                  :router :home
-                  :novel-config $ {} (:title "|合成小说") (:content "|世界设定")
-                normalized $ normalize-store legacy
-                session $ .unwrap $ first (:sessions normalized)
-                message $ .unwrap $ first (:messages session)
-                chapter $ .unwrap $ get (:chapters normalized) |T
-                restored $ normalize-store $ parse-cirru-edn (format-cirru-edn normalized)
-              assert= "|合成 中文" $ :content message
-              assert= None $ :thinking message
-              assert= 0 $ :created-at session
-              assert= false $ :is-history? session
-              assert= None $ :current-session-id normalized
-              assert= None $ :current-chapter-id normalized
-              assert= None $ :model normalized
-              assert= |T $ :order-key chapter
-              assert= (Some |T) (:id chapter)
-              assert= "|合成小说" $ :title $ :novel-config normalized
-              assert= normalized restored
-              assert= true $ identical? normalized $ normalize-store normalized
-              assert= true $ identical? message $ normalize-chat-message message
-            :tags $ #{} :regression :storage
         'novel-config $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def novel-config (NovelConfig :title | :content |)
           :examples $ []
           :schema $ quote NovelConfig
+        'parse-store $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn parse-store (raw)
+            match (edn:parse raw)
+              (:ok edn) (decode-store-edn edn)
+              (:err _) store
+          :examples $ []
+          :schema $ quote $ Fn String (-> Store)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :states
-              {} $ :cursor $ []
+              assert-type
+                {} $ :cursor $ assert-type ([]) (List respo.schema/CoordKey)
+                Map respo.schema/CoordKey StoreState
               , :sessions ([]) :current-session-id None :model None :chapters ({}) :current-chapter-id None :router :home :novel-config novel-config
           :examples $ []
           :schema $ quote Store
+        'sub-state $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn sub-state (states key)
+            let
+                cursor $ match (get states :cursor)
+                  (:some v)
+                    match v
+                      (List xs) xs
+                      _ $ assert-type ([]) (List respo.schema/CoordKey)
+                  (:none)
+                    assert-type ([]) (List respo.schema/CoordKey)
+                branch $ match (get states key)
+                  (:some v)
+                    match v
+                      (Map m) m
+                      _ $ assert-type ({}) (Map respo.schema/CoordKey StoreState)
+                  (:none)
+                    assert-type ({}) (Map respo.schema/CoordKey StoreState)
+              .assoc branch :cursor $ conj cursor key
+          :examples $ []
+          :schema $ quote $ Fn (Map respo.schema/CoordKey StoreState) respo.schema/CoordKey
+            -> $ Map respo.schema/CoordKey StoreState
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.schema
           :require $ reel.typed :as typed
     'app.updater $ %{} 'FileEntry
-      :defs $ {} $ 'updater
-        %{} 'CodeEntry (:doc |)
+      :defs $ {}
+        'update-store-state $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn update-store-state (states cursor data)
+            match (.first cursor)
+              (:none) (.assoc states :data data)
+              (:some key)
+                let
+                    child $ match (.get states key)
+                      (:some existing)
+                        match existing
+                          (Map m) m
+                          _ $ assert-type ({}) (Map respo.schema/CoordKey schema/StoreState)
+                      (:none)
+                        assert-type ({}) (Map respo.schema/CoordKey schema/StoreState)
+                  .assoc states key $ update-store-state child (.rest cursor) data
+          :examples $ []
+          :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) (List respo.schema/CoordKey) schema/StoreState
+            -> $ Map respo.schema/CoordKey schema/StoreState
+        'updater $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:update-novel-config updates)
-                assoc store :novel-config $ schema/normalize-novel-config $ .merge
-                  &struct:to-map $ :novel-config store
-                  , updates
+                let
+                    prev $ :novel-config store
+                  assoc store :novel-config $ schema/NovelConfig :title
+                    .unwrap-or (get updates :title) (:title prev)
+                    , :content $ .unwrap-or (get updates :content) (:content prev)
               (:router route) (assoc store :router route)
               (:states cursor state)
-                let
-                    tree $ respo.cursor/update-state-tree (:states store) cursor state
-                  assoc store :states $ decode-map-as tree $ Map respo.schema/CoordKey Dynamic
+                assoc store :states $ update-store-state (:states store) cursor state
               (:legacy-states cursor state)
-                let
-                    tree $ respo.cursor/update-state-tree (:states store) cursor state
-                  assoc store :states $ decode-map-as tree $ Map respo.schema/CoordKey Dynamic
+                assoc store :states $ update-store-state (:states store) cursor state
               (:states-merge cursor state changes)
                 let
-                    next-state $ schema/normalize-chat-state $ .merge (&struct:to-map state) changes
-                    tree $ respo.cursor/update-state-tree (:states store) cursor next-state
-                  assoc store :states $ decode-map-as tree $ Map respo.schema/CoordKey Dynamic
-              (:hydrate-storage data)
-                schema/normalize-store $ .merge (&struct:to-map store) data
+                    next-state $ schema/apply-chat-patch state changes
+                  assoc store :states $ update-store-state (:states store) cursor next-state
+              (:hydrate-storage data) data
               (:save-session state)
                 assoc (save-current-session store state) :current-session-id None
               (:session mode id)
@@ -2465,9 +2509,13 @@
                 match
                   get (:chapters store) key
                   (:some chapter)
-                    assoc store :chapters $ assoc (:chapters store) key $ schema/normalize-chapter
-                      .merge (&struct:to-map chapter) updates
-                      , key
+                    let
+                        next-ch $ schema/Chapter :order-key (:order-key chapter) :id (:id chapter) :title
+                          .unwrap-or (get updates :title) (:title chapter)
+                          , :summary
+                            .unwrap-or (get updates :summary) (:summary chapter)
+                            , :content $ .unwrap-or (get updates :content) (:content chapter)
+                      assoc store :chapters $ assoc (:chapters store) key next-ch
                   (:none) store
           :examples $ []
           :schema $ quote $ Fn schema/Store schema/Op String Number (-> schema/Store)
