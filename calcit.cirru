@@ -11,11 +11,11 @@
     'app.comp.container $ %{} 'FileEntry
       :defs $ {}
         '*abort-control $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defref *abort-control nil
+          :code $ quote $ defref *abort-control None
           :examples $ []
-          :schema $ quote $ Ref (JsNullish shared/AbortControllerHost)
+          :schema $ quote $ Ref (Option shared/AbortControllerHost)
         '*gen-ai-new $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defref *gen-ai-new nil
+          :code $ quote $ defref *gen-ai-new (init-null-object!)
           :examples $ []
           :schema $ quote $ Ref (JsNullish JsObject)
         'ChapterToolValue $ %{} 'CodeEntry (:doc |)
@@ -86,13 +86,12 @@
               reset! *gen-ai-new $ calcit.js/new GoogleGenAI $ js-object
                 :apiKey $ get-gemini-key!
                 :httpOptions $ js-object $ :baseUrl |https://ja3.chenyong.life
+            match (deref *abort-control)
+              (:some abort)
+                do (js/console.warn |Aborting-prev) (shared/abort! abort)
+              (:none) &unit
             let
-                abort $ deref *abort-control
-              if (js-present? abort)
-                do (js/console.warn |Aborting-prev)
-                  shared/abort! $ js-cast abort 'js-ffi.shared/AbortControllerHost
-            let
-                gen-ai $ js-cast (deref *gen-ai-new) 'app.comp.container/GenAiClient
+                gen-ai $ js-cast (deref *gen-ai-new) (quote app.comp.container/GenAiClient)
                 model $ pick-model variant
                 content prompt-text
                 messages0 $ :messages state
@@ -206,11 +205,10 @@
                 :class-name $ str-spaced css/font-fancy css/row-middle style-more
                 :style $ {} $ :cursor :pointer
                 :on-click $ fn (e d!)
-                  let
-                      abort $ deref *abort-control
-                    if (js-present? abort)
-                      do (js/console.warn |Aborting-prev)
-                        shared/abort! $ js-cast abort 'js-ffi.shared/AbortControllerHost
+                  match (deref *abort-control)
+                    (:some abort)
+                      do (js/console.warn |Aborting-prev) (shared/abort! abort)
+                    (:none) &unit
               <> t
               space-x 8
               <> "|✕" style-abort-close
@@ -222,7 +220,7 @@
               {}
                 :class-name $ if selected? (str-spaced style-chapter-item style-chapter-item-active) style-chapter-item
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op (-> Unit) (:features :io :state)
                     -> Unit
                   on-select (:order-key chapter) d!
@@ -238,7 +236,7 @@
               span
                 {} (:class-name style-chapter-delete)
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                     browser/event-stop-propagation! $ browser/event-host $ :event e
@@ -289,7 +287,7 @@
                     {}
                       :class-name $ str-spaced css/button
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         on-generate d!
@@ -314,7 +312,7 @@
                   button
                     {} (:class-name style-chapter-create)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         on-create d!
@@ -339,7 +337,7 @@
                   {} (:class-name css/button)
                     :style $ {} $ :margin-top |16px
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                       on-generate-next d!
@@ -401,7 +399,7 @@
                     :items $ map models-menu $ fn (entry)
                       let[] (value label) entry $ {} (:value value) (:display label)
                     :on-result $ fn (result d!)
-                      hint-fn $ Fn (List respo-alerts.schema/StateValue)
+                      fn-type $ Fn (List respo-alerts.schema/StateValue)
                         Fn schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -418,13 +416,13 @@
                 reply-plugin $ use-prompt-with (>> states :reply-prompt)
                   {} (:text |Follow-up) (:placeholder "|Enter your follow-up") (:multiline? true) (:button-text |Send)
                     :validator $ fn (text)
-                      hint-fn $ Fn String $ -> (Option String)
+                      fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter text") None
                   , plugin-state-op
                 generate-content-plugin $ use-prompt-with (>> states :generate-content)
                   {} (:title "|Generate Content") (:placeholder "|Describe what you want to generate") (:multiline? true) (:button-text |Generate)
                     :validator $ fn (text)
-                      hint-fn $ Fn String $ -> (Option String)
+                      fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter description") None
                   , plugin-state-op
                 message-box-state $ match
@@ -438,7 +436,7 @@
                   {} (:title "|History Sessions")
                     :style $ {} (:min-width "||max(320px,30vw)\"") (:max-width |80vw)
                     :render $ fn (on-close)
-                      hint-fn $ Fn
+                      fn-type $ Fn
                         Fn
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
@@ -458,7 +456,7 @@
                 create-next-chapter-plugin $ use-prompt-with (>> states :create-next-chapter)
                   {} (:title "|Plan Next Chapter") (:placeholder "|Describe what you want for the next chapter") (:multiline? true) (:button-text |Plan)
                     :validator $ fn (text)
-                      hint-fn $ Fn String $ -> (Option String)
+                      fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter description") None
                   , plugin-state-op
                 novel-config $ :novel-config store
@@ -486,7 +484,7 @@
                                 sorted $ get-sorted-chapters chapters
                                 last-ch $ last sorted
                               .show create-next-chapter-plugin d! $ fn (text)
-                                hint-fn $ Fn String $ -> Unit
+                                fn-type $ Fn String $ -> Unit
                                 let
                                     prompt-with-context $ .fold last-ch
                                       fn () $ str &newline &newline text
@@ -500,7 +498,7 @@
                             comp-chapter-preview (.unwrap current-chapter)
                               fn (d!)
                                 .show generate-content-plugin d! $ fn (text)
-                                  hint-fn $ Fn String $ -> Unit
+                                  fn-type $ Fn String $ -> Unit
                                   submit-message! cursor chapters novel-config state text false false model d! current-chapter-id nil
                                   , &unit
                                 , &unit
@@ -523,7 +521,7 @@
                                 {} (:class-name css/row-middle) (:title |History)
                                   :style $ {} $ :cursor :pointer
                                   :on-click $ fn (e d!)
-                                    hint-fn $ Fn respo.schema/RespoEvent
+                                    fn-type $ Fn respo.schema/RespoEvent
                                       Fn schema/Op (-> Unit) (:features :io :state)
                                       -> Unit
                                     .show sessions-plugin d!
@@ -588,7 +586,7 @@
                                       :class-name $ str-spaced css/button style-reply-button
                                       :on-click $ fn (e d!)
                                         .show reply-plugin d! $ fn (text)
-                                          hint-fn $ Fn String $ -> Unit
+                                          fn-type $ Fn String $ -> Unit
                                           submit-message! cursor chapters novel-config state text (:search? message-box-state) (:think? message-box-state) model d! current-chapter-id nil
                                           , &unit
                                         , &unit
@@ -619,7 +617,7 @@
                                     {}
                                       :class-name $ str-spaced css/link style-clear-button
                                       :on-click $ fn (e d!)
-                                        hint-fn $ Fn respo.schema/RespoEvent
+                                        fn-type $ Fn respo.schema/RespoEvent
                                           Fn schema/Op (-> Unit) (:features :io :state)
                                           -> Unit
                                         d! $ app.schema/Op :states-merge cursor state $ {}
@@ -632,7 +630,7 @@
                               :class-name $ str-spaced style-a-toggler
                               :style $ {}
                               :on-click $ fn (e d!)
-                                hint-fn $ Fn respo.schema/RespoEvent
+                                fn-type $ Fn respo.schema/RespoEvent
                                   Fn schema/Op (-> Unit) (:features :io :state)
                                   -> Unit
                                 ; d! $ :: :change-model
@@ -659,7 +657,7 @@
                 .render create-next-chapter-plugin
           :examples $ []
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
-            Fn reel.typed/Control (-> Unit) (:features :state)
+            Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
             :features :io :js-ffi :state
         'comp-message-box $ %{} 'CodeEntry (:doc |)
@@ -689,13 +687,13 @@
                     textarea $ {} (:value content) (:placeholder "|Prompt to try LLM...") (:id |message)
                       :class-name $ str-spaced css/textarea css/font-code! style-textbox
                       :on-input $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         d! $ app.schema/Op :states cursor $ assoc state :content (event-text e)
                         , &unit
                       :on-keydown $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         if
@@ -720,7 +718,7 @@
                         span
                           {} (:class-name style-clear)
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op (-> Unit) (:features :io :state)
                                 -> Unit
                               d! $ app.schema/Op :states cursor $ assoc state :content |
@@ -737,7 +735,7 @@
                             {}
                               :class-name $ str-spaced css/row style-checkbox
                               :on-click $ fn (e d!)
-                                hint-fn $ Fn respo.schema/RespoEvent
+                                fn-type $ Fn respo.schema/RespoEvent
                                   Fn schema/Op (-> Unit) (:features :io :state)
                                   -> Unit
                                 d! $ app.schema/Op :states cursor $ assoc state :think? (not think?)
@@ -748,7 +746,7 @@
                             {}
                               :class-name $ str-spaced css/row style-checkbox
                               :on-click $ fn (e d!)
-                                hint-fn $ Fn respo.schema/RespoEvent
+                                fn-type $ Fn respo.schema/RespoEvent
                                   Fn schema/Op (-> Unit) (:features :io :state)
                                   -> Unit
                                 d! $ app.schema/Op :states cursor $ assoc state :search? (not search?)
@@ -759,7 +757,7 @@
                             :class-name $ str-spaced css/button style-submit
                             :inner-text |Submit
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op (-> Unit) (:features :io :state)
                                 -> Unit
                               ; println $ :content state
@@ -802,7 +800,7 @@
                     :value $ :title state
                     :class-name css/input
                     :on-input $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                       d! $ app.schema/Op :states cursor $ assoc state :title (event-text e)
@@ -817,7 +815,7 @@
                     :class-name $ str-spaced css/textarea style-settings-textarea
                     :placeholder "|Enter your novel's overall settings, world building, character profiles, etc."
                     :on-input $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                       d! $ app.schema/Op :states cursor $ assoc state :content (event-text e)
@@ -828,7 +826,7 @@
                   button
                     {} (:class-name css/button)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         println "|[Settings Save] Saving state:" state
@@ -841,7 +839,7 @@
                   button
                     {} (:class-name css/button)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                         d! $ app.schema/Op :router :home
@@ -872,7 +870,7 @@
                           {}
                             :style $ {} (:flex |1) (:cursor :pointer) (:min-width 0) (:overflow :hidden)
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op (-> Unit) (:features :io :state)
                                 -> Unit
                               on-select session-id d!
@@ -888,7 +886,7 @@
                         div
                           {} (:class-name style-delete-button)
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op (-> Unit) (:features :io :state)
                                 -> Unit
                               browser/event-stop-propagation! $ browser/event-host $ :event e
@@ -913,7 +911,7 @@
                 {}
                   :class-name $ str-spaced css/row-middle style-logo
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -926,7 +924,7 @@
                 a
                   {} (:class-name css/link)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -977,6 +975,7 @@
           :examples $ []
           :schema $ quote $ Fn (Option schema/Chapter)
             -> $ JsNullish $ Map Tag String
+            :features :js-ffi
         'event-text $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn event-text (event)
             decode-map-as (:value event) 'String
@@ -1081,7 +1080,7 @@
                   &set:to-list $ keys chapters0
                   , &compare
                 neighbor-summaries $ fn (chapter-key)
-                  hint-fn $ Fn String $ ->
+                  fn-type $ Fn String $ ->
                     Map Tag $ JsNullish ChapterToolValue
                   let
                       idx $ .unwrap-or
@@ -1193,6 +1192,12 @@
             , schema/NovelConfig
               -> $ Map Tag $ JsNullish ChapterToolValue
               :features :io :js-ffi :state
+        'init-null-object! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn init-null-object! () js/null
+          :examples $ []
+          :schema $ quote $ Fn
+            -> $ JsNullish JsObject
+            :features :js-ffi
         'json-field-str $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn json-field-str (entries key default-val)
             match (get entries key)
@@ -1222,7 +1227,7 @@
         'on-fill $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-fill (cursor state on-submit)
             respo.schema/RespoListener :name :on-fill :handler $ fn (event dispatch!)
-              hint-fn $ Fn Any
+              fn-type $ Fn Any
                 Fn schema/Op (-> Unit) (:features :io :state)
                 -> Unit
                 :features :io :state
@@ -1879,6 +1884,10 @@
         :code $ quote $ ns app.config
     'app.main $ %{} 'FileEntry
       :defs $ {}
+        '*mounted? $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defref *mounted? false
+          :examples $ []
+          :schema $ quote $ Ref Bool
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel (schema/new-reel)
           :examples $ []
@@ -1887,21 +1896,23 @@
           :code $ quote $ defn dispatch! (op)
             reset! *reel $ typed/record-op updater (deref *reel) op (generate-id!)
               :timestamp $ shared/date-now-snapshot
+            when @*mounted? $ render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :state)
         'dispatch-control! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch-control! (control)
             reset! *reel $ typed/apply-control updater (deref *reel) control
+            when @*mounted? $ render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
         'install-input-policy! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn install-input-policy! ()
             browser/add-event-listener! |dblclick $ fn (event) (event .prevent-default!)
             js/window.addEventListener |wheel
               fn (event)
-                hint-fn $ Fn JsObject (-> Unit) (:features :js-ffi)
+                fn-type $ Fn JsObject (-> Unit) (:features :js-ffi)
                 let
                     mouse $ js-cast event 'js-ffi.browser/MouseEventHost
                   when (.-ctrl-key? mouse) (mouse .prevent-default!)
@@ -1919,8 +1930,8 @@
               (:some content)
                 dispatch! $ app.schema/Op :hydrate-storage $ schema/parse-store content
               (:none) &unit
+            reset! *mounted? true
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             listen-devtools! |k dispatch-control!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/document-add-event-listener! |visibilitychange $ fn (event)
@@ -1948,9 +1959,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
+                render-app!
                 let
                     hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
                   hud-str! |ok~ |Ok
