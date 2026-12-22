@@ -22,6 +22,7 @@
           :code $ quote $ defunion ChapterToolValue Bool String app.schema/Chapter app.schema/NovelConfig (Map Tag String)
             List $ Map Tag String
           :examples $ []
+          :schema $ quote UnionDef
         'FillEvent $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct FillEvent (:text String) (:submit? Bool)
           :examples $ []
