@@ -3,54 +3,45 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |app
   :entries $ {} $ :default
-    {} (:description |) (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
-      :feature-policy $ {}
+    {} (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
       :modules $ [] |respo.calcit/ |respo-ui.calcit/ |reel.calcit/ |respo-markdown.calcit/ |alerts.calcit/ |respo-feather.calcit/ |bisection-key/ |js-ffi/
       :type-slots $ {} $ :dispatch-op 'app.schema/Op
   :files $ {}
     'app.comp.container $ %{} 'FileEntry
       :defs $ {}
-        '*abort-control $ %{} 'CodeEntry (:doc |)
+        '*abort-control $ %{} 'CodeEntry
           :code $ quote $ defref *abort-control None
-          :examples $ []
           :schema $ quote $ Ref (Option shared/AbortControllerHost)
-        '*gen-ai-new $ %{} 'CodeEntry (:doc |)
+        '*gen-ai-new $ %{} 'CodeEntry
           :code $ quote $ defref *gen-ai-new (init-null-object!)
-          :examples $ []
           :schema $ quote $ Ref (JsNullish JsObject)
-        'ChapterToolValue $ %{} 'CodeEntry (:doc |)
+        'ChapterToolValue $ %{} 'CodeEntry
           :code $ quote $ defunion ChapterToolValue Bool String app.schema/Chapter app.schema/NovelConfig (Map Tag String)
             List $ Map Tag String
-          :examples $ []
           :schema $ quote UnionDef
-        'FillEvent $ %{} 'CodeEntry (:doc |)
+        'FillEvent $ %{} 'CodeEntry
           :code $ quote $ defstruct FillEvent (:text String) (:submit? Bool)
-          :examples $ []
           :schema $ quote StructDef
-        'GenAiClient $ %{} 'CodeEntry (:doc |)
+        'GenAiClient $ %{} 'CodeEntry
           :code $ quote $ deftrait GenAiClient (:interactions 'GenAiInteractions)
-          :examples $ []
           :ffi $ {} (:backend :js) (:kind :external-object)
           :schema $ quote Trait
-        'GenAiInteractions $ %{} 'CodeEntry (:doc |)
+        'GenAiInteractions $ %{} 'CodeEntry
           :code $ quote $ deftrait GenAiInteractions
             .create $ Fn app.comp.container/GenAiInteractions JsObject $ -> js-ffi.shared/PromiseHost
             .get $ Fn app.comp.container/GenAiInteractions String $ -> js-ffi.shared/PromiseHost
-          :examples $ []
           :ffi $ {} (:backend :js) (:kind :external-object)
           :schema $ quote Trait
-        'append-user-message $ %{} 'CodeEntry (:doc |)
+        'append-user-message $ %{} 'CodeEntry
           :code $ quote $ defn append-user-message (messages content)
             append messages $ schema/ChatMessage :role :user :content content :thinking None
-          :examples $ []
           :schema $ quote $ Fn (List schema/ChatMessage) String
             -> $ List schema/ChatMessage
-        'build-function-result-input $ %{} 'CodeEntry (:doc |)
+        'build-function-result-input $ %{} 'CodeEntry
           :code $ quote $ defn build-function-result-input (tool-name call-id result-text)
             calcit.js/js-array $ js-object (:type |function_result) (:name tool-name) (:call_id call-id) (:result result-text)
-          :examples $ []
           :schema $ quote $ Fn String String String (-> JsObject) (:features :js-ffi)
-        'build-v2-request $ %{} 'CodeEntry (:doc |)
+        'build-v2-request $ %{} 'CodeEntry
           :code $ quote $ defn build-v2-request (model content messages0 prev-interaction-id tools-list chapters current-chapter-id)
             if (.some? prev-interaction-id)
               js-object (:model model)
@@ -77,9 +68,8 @@
                           :content $ calcit.js/js-array $ js-object (:type |text) (:text msg-content)
                     , calcit.js/to-js-data
                 :tools $ if (js-present? tools-list) tools-list js/undefined
-          :examples $ []
           :schema $ quote $ Fn String String (List schema/ChatMessage) (Option String) (JsNullish JsObject) (Map String schema/Chapter) (Option String) (-> JsObject) (:features :js-ffi)
-        'call-genai-msg-v2! $ %{} 'CodeEntry (:doc |)
+        'call-genai-msg-v2! $ %{} 'CodeEntry
           :code $ quote $ defn call-genai-msg-v2!
             variant cursor chapters novel-config state prompt-text search? think? tools d! *text *thinking-text current-chapter-id
             println "|call v2"
@@ -120,7 +110,6 @@
                     :messages $ upsert-assistant-message messages1 answer-text None
                     :interaction-id new-interaction-id
             , &unit
-          :examples $ []
           :schema $ quote $ Fn Tag (List respo.schema/CoordKey) (Map String schema/Chapter) schema/NovelConfig schema/ChatState String Bool Bool (JsNullish JsObject)
             Fn schema/Op (-> Unit) (:features :io :state)
             Ref String
@@ -129,7 +118,7 @@
             -> Unit
             :features :io :js-ffi :state
             :async
-        'chapter-tools-declarations $ %{} 'CodeEntry (:doc |)
+        'chapter-tools-declarations $ %{} 'CodeEntry
           :code $ quote $ calcit.js/js-array
             js-object (:name |pause) (:description "|Pause and wait for user input")
               :parameters $ js-object (:type |object)
@@ -197,9 +186,8 @@
                 :properties $ js-object
                 :required $ calcit.js/js-array
               :type |function
-          :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :js-ffi)
-        'comp-abort $ %{} 'CodeEntry (:doc |)
+        'comp-abort $ %{} 'CodeEntry
           :code $ quote $ defn comp-abort (t)
             span
               {}
@@ -213,9 +201,8 @@
               <> t
               space-x 8
               <> "|✕" style-abort-close
-          :examples $ []
           :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi :state)
-        'comp-chapter-item $ %{} 'CodeEntry (:doc |)
+        'comp-chapter-item $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-item (chapter selected? on-select on-delete)
             div
               {}
@@ -244,7 +231,6 @@
                     on-delete (:order-key chapter) d!
                     , &unit
                 <> "|✕"
-          :examples $ []
           :schema $ quote $ Fn schema/Chapter Bool
             Fn String
               Fn schema/Op (-> Unit) (:features :io :state)
@@ -254,7 +240,7 @@
               -> Unit
             -> respo.schema/Component
             :features :js-ffi
-        'comp-chapter-preview $ %{} 'CodeEntry (:doc |)
+        'comp-chapter-preview $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-preview (chapter on-generate)
             div
               {} $ :class-name style-preview
@@ -295,13 +281,12 @@
                         , &unit
                     <> "|生成正文"
                 , None
-          :examples $ []
           :schema $ quote $ Fn schema/Chapter
             Fn
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
-        'comp-chapter-sidebar $ %{} 'CodeEntry (:doc |)
+        'comp-chapter-sidebar $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-sidebar (chapters current-id on-select on-create on-delete on-generate-next)
             let
                 sorted $ get-sorted-chapters chapters
@@ -346,7 +331,6 @@
                   <> "|Gen Next"
                 div $ {} $ :style
                   {} $ :height |200px
-          :examples $ []
           :schema $ quote $ Fn (Map String schema/Chapter) (Option String)
             Fn String
               Fn schema/Op (-> Unit) (:features :io :state)
@@ -361,7 +345,7 @@
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
-        'comp-container $ %{} 'CodeEntry (:doc |)
+        'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (reel on-control)
             let
                 store $ :store reel
@@ -656,12 +640,11 @@
                   Some $ comp-inspect |Store store $ {} (:bottom 10)
                   , None
                 .render create-next-chapter-plugin
-          :examples $ []
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
             Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
             :features :io :js-ffi :state
-        'comp-message-box $ %{} 'CodeEntry (:doc |)
+        'comp-message-box $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-message-box (states picker-el on-submit)
             let
                 cursor $ match (get states :cursor)
@@ -764,14 +747,13 @@
                               ; println $ :content state
                               on-submit content search? think? d!
                               , &unit
-          :examples $ []
           :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) respo.schema/Element
             Fn String Bool Bool
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
             :features :io :js-ffi :state
-        'comp-novel-settings $ %{} 'CodeEntry (:doc |)
+        'comp-novel-settings $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-novel-settings (states novel-config)
             let
                 cursor $ match (get states :cursor)
@@ -846,9 +828,8 @@
                         d! $ app.schema/Op :router :home
                         , &unit
                     <> |Cancel
-          :examples $ []
           :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) schema/NovelConfig (-> respo.schema/Component) (:features :io :state)
-        'comp-sessions-modal $ %{} 'CodeEntry (:doc |)
+        'comp-sessions-modal $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-sessions-modal (sessions on-select on-close)
             div
               {} $ :class-name $ str-spaced css/column css/gap8 style-sessions-list
@@ -894,7 +875,6 @@
                               d! $ app.schema/Op :remove-session session-id
                               , &unit
                           <> "|✕"
-          :examples $ []
           :schema $ quote $ Fn (List schema/ChatSession)
             Fn String
               Fn schema/Op (-> Unit) (:features :io :state)
@@ -904,7 +884,7 @@
               -> Unit
             -> respo.schema/Component
             :features :io :js-ffi :state
-        'comp-top-bar $ %{} 'CodeEntry (:doc |)
+        'comp-top-bar $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-top-bar ()
             div
               {} $ :class-name $ str-spaced css/row-parted style-top-bar
@@ -931,9 +911,8 @@
                         :features :io :state
                       d! $ app.schema/Op :router :settings
                   <> "|Novel Settings"
-          :examples $ []
           :schema $ quote $ Fn (-> respo.schema/Component)
-        'create-session $ %{} 'CodeEntry (:doc |)
+        'create-session $ %{} 'CodeEntry
           :code $ quote $ defn create-session (messages model)
             let
                 first-msg $ .fold (first messages)
@@ -946,9 +925,8 @@
               schema/ChatSession :id (generate-session-id) :created-at
                 :timestamp $ shared/date-now-snapshot
                 , :messages messages :model model :preview (&str:slice first-msg 0 end) :is-history? false
-          :examples $ []
           :schema $ quote $ Fn (List schema/ChatMessage) Tag (-> schema/ChatSession)
-        'effect-focus $ %{} 'CodeEntry (:doc |)
+        'effect-focus $ %{} 'CodeEntry
           :code $ quote $ defeffect effect-focus () (action el at?)
             when (= action :mount)
               browser/set-timeout!
@@ -958,13 +936,11 @@
                   fn (target)
                     browser/element-select! $ browser/selectable-element-host target
                 , 0
-          :examples $ []
           :schema $ quote $ Fn (-> respo.schema/Effect) (:features :js-ffi)
-        'empty-chapter-tool-result $ %{} 'CodeEntry (:doc |)
+        'empty-chapter-tool-result $ %{} 'CodeEntry
           :code $ quote $ def empty-chapter-tool-result ({})
-          :examples $ []
           :schema $ quote $ Map Tag (JsNullish ChapterToolValue)
-        'encode-tool-neighbor $ %{} 'CodeEntry (:doc |)
+        'encode-tool-neighbor $ %{} 'CodeEntry
           :code $ quote $ defn encode-tool-neighbor (neighbor)
             match neighbor
               (:none) nil
@@ -973,16 +949,14 @@
                   :id $ :order-key chapter
                   :title $ :title chapter
                   :summary $ :summary chapter
-          :examples $ []
           :schema $ quote $ Fn (Option schema/Chapter)
             -> $ JsNullish $ Map Tag String
             :features :js-ffi
-        'event-text $ %{} 'CodeEntry (:doc |)
+        'event-text $ %{} 'CodeEntry
           :code $ quote $ defn event-text (event)
             decode-map-as (:value event) 'String
-          :examples $ []
           :schema $ quote $ Fn respo.schema/RespoEvent (-> String)
-        'extract-interaction-outputs $ %{} 'CodeEntry (:doc |)
+        'extract-interaction-outputs $ %{} 'CodeEntry
           :code $ quote $ defn extract-interaction-outputs (interaction)
             let
                 stringify-fn $ js-cast js/JSON.stringify $ Fn JsObject (-> String) (:features :js-ffi)
@@ -1032,22 +1006,19 @@
                         (:none) |
                     schema/InteractionResult :text text-str :function-calls function-calls :interaction-id interaction-id
                 _ $ raise "|Expected JSON object for interaction"
-          :examples $ []
           :schema $ quote $ Fn JsObject (-> schema/InteractionResult) (:features :js-ffi)
-        'generate-session-id $ %{} 'CodeEntry (:doc |)
+        'generate-session-id $ %{} 'CodeEntry
           :code $ quote $ defn generate-session-id ()
             str $ :timestamp $ shared/date-now-snapshot
-          :examples $ []
           :schema $ quote $ Fn (-> String)
-        'get-current-chapter $ %{} 'CodeEntry (:doc |)
+        'get-current-chapter $ %{} 'CodeEntry
           :code $ quote $ defn get-current-chapter (chapters selected)
             .fold selected
               fn () None
               fn (key) (get chapters key)
-          :examples $ []
           :schema $ quote $ Fn (Map String schema/Chapter) (Option String)
             -> $ Option schema/Chapter
-        'get-gemini-key! $ %{} 'CodeEntry (:doc |)
+        'get-gemini-key! $ %{} 'CodeEntry
           :code $ quote $ defn get-gemini-key! ()
             let
                 key $ browser/storage-get-or |gemini-key |
@@ -1057,9 +1028,8 @@
                   if (blank? v) (raise "|key is empty")
                     do (browser/storage-set! |gemini-key v) v
                 , key
-          :examples $ []
           :schema $ quote $ Fn (-> String) (:features :js-ffi)
-        'get-sorted-chapters $ %{} 'CodeEntry (:doc |)
+        'get-sorted-chapters $ %{} 'CodeEntry
           :code $ quote $ defn get-sorted-chapters (chapters)
             map
               sort
@@ -1067,10 +1037,9 @@
                 , &compare
               fn (key)
                 .unwrap $ get chapters key
-          :examples $ []
           :schema $ quote $ Fn (Map String schema/Chapter)
             -> $ List schema/Chapter
-        'handle-chapter-tool-call $ %{} 'CodeEntry (:doc |)
+        'handle-chapter-tool-call $ %{} 'CodeEntry
           :code $ quote $ defn handle-chapter-tool-call (tool-name raw-args chapters d! novel-config) (println "|Tool call:" tool-name)
             let
                 args0 $ match raw-args
@@ -1187,19 +1156,17 @@
                 (= tool-name |get-novel-config)
                   .assoc (.assoc empty-chapter-tool-result :ok? true) :config novel-config
                 true $ .assoc (.assoc empty-chapter-tool-result :ok? false) :error "|Unknown tool"
-          :examples $ []
           :schema $ quote $ Fn String JsonValue (Map String schema/Chapter)
             Fn schema/Op (-> Unit) (:features :io :state)
             , schema/NovelConfig
               -> $ Map Tag $ JsNullish ChapterToolValue
               :features :io :js-ffi :state
-        'init-null-object! $ %{} 'CodeEntry (:doc |)
+        'init-null-object! $ %{} 'CodeEntry
           :code $ quote $ defn init-null-object! () js/null
-          :examples $ []
           :schema $ quote $ Fn
             -> $ JsNullish JsObject
             :features :js-ffi
-        'json-field-str $ %{} 'CodeEntry (:doc |)
+        'json-field-str $ %{} 'CodeEntry
           :code $ quote $ defn json-field-str (entries key default-val)
             match (get entries key)
               (:some v)
@@ -1208,24 +1175,20 @@
                   (:null) default-val
                   _ $ raise $ str "|Expected string for field: " key
               (:none) default-val
-          :examples $ []
           :schema $ quote $ Fn (Map String JsonValue) String String (-> String)
-        'json-pattern? $ %{} 'CodeEntry (:doc |)
+        'json-pattern? $ %{} 'CodeEntry
           :code $ quote $ defn json-pattern? (text)
             or (starts-with? text |{) (starts-with? text |[)
-          :examples $ []
           :schema $ quote $ Fn String (-> Bool) (:features :js-ffi)
-        'make-fill-event $ %{} 'CodeEntry (:doc |)
+        'make-fill-event $ %{} 'CodeEntry
           :code $ quote $ defn make-fill-event (text submit?)
             any:box $ FillEvent :text text :submit? submit?
-          :examples $ []
           :schema $ quote $ Fn String Bool (-> Any)
-        'models-menu $ %{} 'CodeEntry (:doc |)
+        'models-menu $ %{} 'CodeEntry
           :code $ quote $ def models-menu
             [] ([] :gemini-flash "|Gemini Flash 3") ([] :gemini-pro "|Gemini Pro 3") ([] :gemini-flash-lite "|Gemini Flash Lite 2.5")
-          :examples $ []
           :schema $ quote $ List (Tuple Tag String)
-        'on-fill $ %{} 'CodeEntry (:doc |)
+        'on-fill $ %{} 'CodeEntry
           :code $ quote $ defn on-fill (cursor state on-submit)
             respo.schema/RespoListener :name :on-fill :handler $ fn (event dispatch!)
               fn-type $ Fn Any
@@ -1243,19 +1206,17 @@
                     when submit? $ on-submit text search? think? dispatch!
                     , &unit
                 (:none) &unit
-          :examples $ []
           :schema $ quote $ Fn (List respo.schema/CoordKey) schema/MessageBoxState
             Fn String Bool Bool
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
               :features :io :state
             -> respo.schema/RespoListener
-        'pick-model $ %{} 'CodeEntry (:doc |)
+        'pick-model $ %{} 'CodeEntry
           :code $ quote $ defn pick-model (variant)
             match variant (:gemini-pro |gemini-3-pro-preview) (:gemini-flash-lite |gemini-2.5-flash-lite) (_ |gemini-3-flash-preview)
-          :examples $ []
           :schema $ quote $ Fn Tag (-> String)
-        'plugin-state-op $ %{} 'CodeEntry (:doc |)
+        'plugin-state-op $ %{} 'CodeEntry
           :code $ quote $ defn plugin-state-op (cursor state)
             let
                 init $ assert-type ({}) (Map respo.schema/CoordKey schema/StoreState)
@@ -1270,9 +1231,8 @@
                       (Tag t) (.assoc acc k t)
                       _ acc
               app.schema/Op :legacy-states cursor converted
-          :examples $ []
           :schema $ quote $ Fn (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo-alerts.schema/StateValue) (-> schema/Op)
-        'run-agent-loop-v2! $ %{} 'CodeEntry (:doc |)
+        'run-agent-loop-v2! $ %{} 'CodeEntry
           :code $ quote $ defn run-agent-loop-v2!
             gen-ai model interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text max-rounds tools
             println "|looping round:" max-rounds |id: interaction-id
@@ -1322,12 +1282,11 @@
                           :interaction-id final-interaction-id
                         calcit.js/js-await $ run-agent-loop-v2! gen-ai model final-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text (dec max-rounds) tools
             , &unit
-          :examples $ []
           :schema $ quote $ Fn GenAiClient String String (Map String schema/Chapter) schema/NovelConfig
             Fn schema/Op (-> Unit) (:features :io :state)
             List respo.schema/CoordKey
             , schema/ChatState (List schema/ChatMessage) (Ref String) (Ref String) Number (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state) (:async)
-        'save-current-session $ %{} 'CodeEntry (:doc |)
+        'save-current-session $ %{} 'CodeEntry
           :code $ quote $ defn save-current-session (store state)
             if
               empty? $ :messages state
@@ -1336,21 +1295,18 @@
                     create-session (:messages state) (:model state)
                     , :is-history? true
                 assoc store :sessions $ append (:sessions store) session
-          :examples $ []
           :schema $ quote $ Fn schema/Store schema/ChatState (-> schema/Store)
-        'style-a-toggler $ %{} 'CodeEntry (:doc |)
+        'style-a-toggler $ %{} 'CodeEntry
           :code $ quote $ defstyle style-a-toggler
             {}
               |& $ {} (:cursor :pointer) (:background-color :white) (:color :black)
               "|.focus-within &" $ {} $ :color :black
-          :examples $ []
           :schema $ quote String
-        'style-abort-close $ %{} 'CodeEntry (:doc |)
+        'style-abort-close $ %{} 'CodeEntry
           :code $ quote $ defstyle style-abort-close
             {} $ |& $ {} (:vertical-align :middle) (:font-size 10)
-          :examples $ []
           :schema $ quote String
-        'style-app-global $ %{} 'CodeEntry (:doc |)
+        'style-app-global $ %{} 'CodeEntry
           :code $ quote $ defstyle style-app-global
             {}
                 str "|& ." style-code-block
@@ -1360,9 +1316,8 @@
                 :touch-action :none
               |&:hover $ {} (:color |#777)
                 :background-color $ hsl 0 0 100
-          :examples $ []
           :schema $ quote String
-        'style-chapter-create $ %{} 'CodeEntry (:doc |)
+        'style-chapter-create $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-create
             {}
               |& $ {} (:padding "|4px 8px") (:border-radius |8px)
@@ -1371,9 +1326,8 @@
                 :cursor :pointer
                 :font-size |12px
               |&:hover $ {} $ :background-color (hsl 0 0 96)
-          :examples $ []
           :schema $ quote String
-        'style-chapter-delete $ %{} 'CodeEntry (:doc |)
+        'style-chapter-delete $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-delete
             {}
               |& $ {} (:position :absolute) (:right |8px) (:top |8px) (:font-size |12px)
@@ -1381,9 +1335,8 @@
                 :opacity 0.4
                 :cursor :pointer
               |&:hover $ {} $ :opacity 1
-          :examples $ []
           :schema $ quote String
-        'style-chapter-item $ %{} 'CodeEntry (:doc |)
+        'style-chapter-item $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-item
             {}
               |& $ {} (:padding "|8px 10px") (:border-radius |8px)
@@ -1392,33 +1345,28 @@
                 :cursor :pointer
                 :position :relative
               |&:hover $ {} $ :background-color (hsl 0 0 96)
-          :examples $ []
           :schema $ quote String
-        'style-chapter-item-active $ %{} 'CodeEntry (:doc |)
+        'style-chapter-item-active $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-item-active
             {} $ |& $ {}
               :background-color $ hsl 200 80 96
               :border $ str "|1px solid " $ hsl 200 80 80
-          :examples $ []
           :schema $ quote String
-        'style-chapter-list $ %{} 'CodeEntry (:doc |)
+        'style-chapter-list $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-list
             {} $ |& $ {} (:display :flex) (:flex-direction :column) (:gap |8px)
-          :examples $ []
           :schema $ quote String
-        'style-chapter-summary $ %{} 'CodeEntry (:doc |)
+        'style-chapter-summary $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-summary
             {} $ |& $ {} (:margin-top |4px) (:font-size |12px)
               :color $ hsl 0 0 50
-          :examples $ []
           :schema $ quote String
-        'style-chapter-title $ %{} 'CodeEntry (:doc |)
+        'style-chapter-title $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chapter-title
             {} $ |& $ {} (:font-size |14px) (:font-weight |600)
               :color $ hsl 0 0 20
-          :examples $ []
           :schema $ quote String
-        'style-chat-panel $ %{} 'CodeEntry (:doc |)
+        'style-chat-panel $ %{} 'CodeEntry
           :code $ quote $ defstyle style-chat-panel
             {} $ |& $ {} (:width |600px)
               :border-left $ str "|1px solid " $ hsl 0 0 92
@@ -1426,32 +1374,27 @@
               :display :flex
               :flex-direction :column
               :min-width 0
-          :examples $ []
           :schema $ quote String
-        'style-checkbox $ %{} 'CodeEntry (:doc |)
+        'style-checkbox $ %{} 'CodeEntry
           :code $ quote $ defstyle style-checkbox
             {} $ |& $ {} (:cursor :pointer) (:user-select :none) (:font-size 12) (:line-height |28px) (:vertical-align :middle)
-          :examples $ []
           :schema $ quote String
-        'style-clear $ %{} 'CodeEntry (:doc |)
+        'style-clear $ %{} 'CodeEntry
           :code $ quote $ defstyle style-clear
             {} $ |& $ {} (:opacity 0.4) (:padding "|4px 8px") (:display :inline-block) (:height |24px)
-          :examples $ []
           :schema $ quote String
-        'style-clear-button $ %{} 'CodeEntry (:doc |)
+        'style-clear-button $ %{} 'CodeEntry
           :code $ quote $ defstyle style-clear-button
             {}
               |& $ {} (:font-size 14) (:padding "|4px 12px") (:opacity 0.6) (:cursor :pointer)
                 :color $ hsl 0 80 60
               |&:hover $ {} $ :opacity 1
-          :examples $ []
           :schema $ quote String
-        'style-code-content $ %{} 'CodeEntry (:doc |)
+        'style-code-content $ %{} 'CodeEntry
           :code $ quote $ defstyle style-code-content
             {} $ |& $ {} (:line-height |1.5) (:font-size 13)
-          :examples $ []
           :schema $ quote String
-        'style-delete-button $ %{} 'CodeEntry (:doc |)
+        'style-delete-button $ %{} 'CodeEntry
           :code $ quote $ defstyle style-delete-button
             {}
               |& $ {} (:padding "|4px 8px") (:font-size |18px) (:font-weight |50)
@@ -1464,23 +1407,20 @@
                 :color $ hsl 0 90 45
               |&:active $ {} (:opacity 1)
                 :color $ hsl 0 90 40
-          :examples $ []
           :schema $ quote String
-        'style-empty-state $ %{} 'CodeEntry (:doc |)
+        'style-empty-state $ %{} 'CodeEntry
           :code $ quote $ defstyle style-empty-state
             {} $ |& $ {} (:padding |12px)
               :color $ hsl 0 0 60
               :font-size |13px
-          :examples $ []
           :schema $ quote String
-        'style-empty-text $ %{} 'CodeEntry (:doc |)
+        'style-empty-text $ %{} 'CodeEntry
           :code $ quote $ defstyle style-empty-text
             {} $ |& $ {}
               :color $ hsl 0 0 65
               :font-style |italic
-          :examples $ []
           :schema $ quote String
-        'style-fill $ %{} 'CodeEntry (:doc |)
+        'style-fill $ %{} 'CodeEntry
           :code $ quote $ defstyle style-fill
             {}
               |& $ {} (:cursor :pointer) (:user-select :none) (:display :inline-flex) (:align-items :center) (:justify-content :center) (:transition-duration |200ms)
@@ -1489,22 +1429,18 @@
               |&:hover $ {}
                 :color $ hsl 0 0 40
                 :transform "|scale(1.06)"
-          :examples $ []
           :schema $ quote String
-        'style-font-code $ %{} 'CodeEntry (:doc |)
+        'style-font-code $ %{} 'CodeEntry
           :code $ quote $ def style-font-code "|Source Code Pro, monospace"
-          :examples $ []
           :schema $ quote String
-        'style-font-fancy $ %{} 'CodeEntry (:doc |)
+        'style-font-fancy $ %{} 'CodeEntry
           :code $ quote $ def style-font-fancy "|Georgia, serif"
-          :examples $ []
           :schema $ quote String
-        'style-gap12 $ %{} 'CodeEntry (:doc |)
+        'style-gap12 $ %{} 'CodeEntry
           :code $ quote $ defstyle style-gap12
             {} $ |& $ {} (:gap 12)
-          :examples $ []
           :schema $ quote String
-        'style-history-button $ %{} 'CodeEntry (:doc |)
+        'style-history-button $ %{} 'CodeEntry
           :code $ quote $ defstyle style-history-button
             {} $ |& $ {} (:font-size |20px)
               :color $ hsl 200 80 60
@@ -1514,87 +1450,73 @@
               :align-items :center
               :justify-content :center
               |&:hover $ {} $ :color (hsl 200 80 50)
-          :examples $ []
           :schema $ quote String
-        'style-history-count $ %{} 'CodeEntry (:doc |)
+        'style-history-count $ %{} 'CodeEntry
           :code $ quote $ defstyle style-history-count
             {} $ |& $ {}
               :color $ hsl 200 80 60
               :font-size |12px
               :display :inline-block
-          :examples $ []
           :schema $ quote String
-        'style-logo $ %{} 'CodeEntry (:doc |)
+        'style-logo $ %{} 'CodeEntry
           :code $ quote $ defstyle style-logo
             {} $ |& $ {} (:font-size 24) (:cursor :pointer) (:font-family style-font-fancy) (:font-weight |600)
               :color $ hsl 200 80 40
-          :examples $ []
           :schema $ quote String
-        'style-main-layout $ %{} 'CodeEntry (:doc |)
+        'style-main-layout $ %{} 'CodeEntry
           :code $ quote $ defstyle style-main-layout
             {} $ |& $ {} (:display :flex) (:flex |1) (:min-height 0)
-          :examples $ []
           :schema $ quote String
-        'style-md-content $ %{} 'CodeEntry (:doc |)
+        'style-md-content $ %{} 'CodeEntry
           :code $ quote $ defstyle style-md-content
             {} $ "|& .md-p" $ {} (:margin "|16px 0") (:line-height |1.6)
-          :examples $ []
           :schema $ quote String
-        'style-message-actions $ %{} 'CodeEntry (:doc |)
+        'style-message-actions $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-actions
             {} $ |& $ {} (:margin-top 6) (:justify-content :flex-end) (:width |100%)
-          :examples $ []
           :schema $ quote String
-        'style-message-area $ %{} 'CodeEntry (:doc |)
+        'style-message-area $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-area
             {} $ |& $ {} (:flex 2) (:overflow :scroll)
-          :examples $ []
           :schema $ quote String
-        'style-message-assistant $ %{} 'CodeEntry (:doc |)
+        'style-message-assistant $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-assistant
             {} $ |& $ {} (:align-self :flex-start)
-          :examples $ []
           :schema $ quote String
-        'style-message-box $ %{} 'CodeEntry (:doc |)
+        'style-message-box $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-box
             {}
               |& $ {} (:width |100%) (:max-width |100%) (:padding |8px) (:margin 0) (:transition-duration |300ms) (:transition-property |height)
               |&:focus-within $ {} $ :opacity 1
-          :examples $ []
           :schema $ quote String
-        'style-message-box-panel $ %{} 'CodeEntry (:doc |)
+        'style-message-box-panel $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-box-panel
             {}
               |& $ {} (:position :relative) (:width |100%) (:padding "|8px 12px")
                 :background-color $ hsl 0 0 100 0.9
                 :border-top $ str "|1px solid " $ hsl 0 0 90
               |&.focus-within $ {} $ :background-color (hsl 0 0 100)
-          :examples $ []
           :schema $ quote String
-        'style-message-item $ %{} 'CodeEntry (:doc |)
+        'style-message-item $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-item
             {} $ |& $ {} (:line-height |1.6)
-          :examples $ []
           :schema $ quote String
-        'style-message-list $ %{} 'CodeEntry (:doc |)
+        'style-message-list $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-list
             {} $ |& $ {} (:flex 2) (:padding "|40px 24px 20vh 24px") (:width |100%) (:max-width |1400px) (:margin :auto) (:position :relative)
-          :examples $ []
           :schema $ quote String
-        'style-message-role $ %{} 'CodeEntry (:doc |)
+        'style-message-role $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-role
             {} $ |& $ {} (:font-size 12)
               :color $ hsl 0 0 50
               :margin-bottom 6
               :padding-right |16px
-          :examples $ []
           :schema $ quote String
-        'style-message-text $ %{} 'CodeEntry (:doc |)
+        'style-message-text $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-text
             {} $ |& $ {} (:white-space :pre-wrap) (:line-height |1.6) (:margin 0) (:padding-right |16px)
-          :examples $ []
           :schema $ quote String
-        'style-message-user $ %{} 'CodeEntry (:doc |)
+        'style-message-user $ %{} 'CodeEntry
           :code $ quote $ defstyle style-message-user
             {}
               |& $ {} (:align-self :flex-end)
@@ -1609,9 +1531,8 @@
                 :background-color $ hsl 0 0 80
                 :border-radius |2px
               |&::-webkit-scrollbar-track $ {} $ :background-color :transparent
-          :examples $ []
           :schema $ quote String
-        'style-more $ %{} 'CodeEntry (:doc |)
+        'style-more $ %{} 'CodeEntry
           :code $ quote $ defstyle style-more
             {}
               |& $ {} (:text-align :center) (:min-width 80)
@@ -1623,40 +1544,34 @@
                 :display :inline-block
               |&:hover $ {} $ :box-shadow
                 str "|1px 1px 4px " $ hsl 0 0 0 0.2
-          :examples $ []
           :schema $ quote String
-        'style-preview $ %{} 'CodeEntry (:doc |)
+        'style-preview $ %{} 'CodeEntry
           :code $ quote $ defstyle style-preview
             {} $ |& $ {} (:flex |1) (:min-width 0) (:padding "|16px 20px") (:overflow :auto)
-          :examples $ []
           :schema $ quote String
-        'style-preview-content $ %{} 'CodeEntry (:doc |)
+        'style-preview-content $ %{} 'CodeEntry
           :code $ quote $ defstyle style-preview-content
             {} $ |& $ {} (:padding "|8px 0")
               :color $ hsl 0 0 20
-          :examples $ []
           :schema $ quote String
-        'style-preview-summary $ %{} 'CodeEntry (:doc |)
+        'style-preview-summary $ %{} 'CodeEntry
           :code $ quote $ defstyle style-preview-summary
             {} $ |& $ {} (:font-size |13px)
               :color $ hsl 0 0 45
               :margin-bottom |12px
               :line-height |1.5
-          :examples $ []
           :schema $ quote String
-        'style-preview-title $ %{} 'CodeEntry (:doc |)
+        'style-preview-title $ %{} 'CodeEntry
           :code $ quote $ defstyle style-preview-title
             {} $ |& $ {} (:font-size |20px) (:font-weight |600)
               :color $ hsl 0 0 20
               :margin-bottom |8px
-          :examples $ []
           :schema $ quote String
-        'style-reply-actions $ %{} 'CodeEntry (:doc |)
+        'style-reply-actions $ %{} 'CodeEntry
           :code $ quote $ defstyle style-reply-actions
             {} $ |& $ {} (:margin "|8px 12px") (:justify-content :flex-start) (:width |100%)
-          :examples $ []
           :schema $ quote String
-        'style-reply-button $ %{} 'CodeEntry (:doc |)
+        'style-reply-button $ %{} 'CodeEntry
           :code $ quote $ defstyle style-reply-button
             {}
               |& $ {} (:text-align :center) (:min-width 80)
@@ -1668,18 +1583,16 @@
                 :display :inline-block
               |&:hover $ {} $ :box-shadow
                 str "|1px 1px 4px " $ hsl 0 0 0 0.2
-          :examples $ []
           :schema $ quote String
-        'style-section-title $ %{} 'CodeEntry (:doc |)
+        'style-section-title $ %{} 'CodeEntry
           :code $ quote $ defstyle style-section-title
             {} $ |& $ {} (:font-size |12px) (:font-weight |600)
               :color $ hsl 0 0 50
               :margin-bottom |4px
               :text-transform |uppercase
               :letter-spacing |0.5px
-          :examples $ []
           :schema $ quote String
-        'style-session-item $ %{} 'CodeEntry (:doc |)
+        'style-session-item $ %{} 'CodeEntry
           :code $ quote $ defstyle style-session-item
             {} $ |& $ {} (:padding |12px)
               :border-bottom $ str "|1px solid " $ hsl 0 0 90
@@ -1688,63 +1601,53 @@
               :align-items :center
               :gap |12px
               |:hover $ {} $ :background-color (hsl 0 0 96)
-          :examples $ []
           :schema $ quote String
-        'style-sessions-list $ %{} 'CodeEntry (:doc |)
+        'style-sessions-list $ %{} 'CodeEntry
           :code $ quote $ defstyle style-sessions-list
             {} $ |& $ {} (:flex |1) (:overflow-y :auto) (:min-width |300px)
-          :examples $ []
           :schema $ quote String
-        'style-settings-label $ %{} 'CodeEntry (:doc |)
+        'style-settings-label $ %{} 'CodeEntry
           :code $ quote $ defstyle style-settings-label
             {} $ |& $ {} (:font-size 13)
               :color $ hsl 0 0 60
               :margin-bottom 4
-          :examples $ []
           :schema $ quote String
-        'style-settings-page $ %{} 'CodeEntry (:doc |)
+        'style-settings-page $ %{} 'CodeEntry
           :code $ quote $ defstyle style-settings-page
             {} $ |& $ {} (:padding 24) (:gap 16) (:max-width 800) (:min-width |80%) (:margin :auto)
-          :examples $ []
           :schema $ quote String
-        'style-settings-textarea $ %{} 'CodeEntry (:doc |)
+        'style-settings-textarea $ %{} 'CodeEntry
           :code $ quote $ defstyle style-settings-textarea
             {} $ |& $ {} (:height 400) (:font-family style-font-code)
-          :examples $ []
           :schema $ quote String
-        'style-settings-title $ %{} 'CodeEntry (:doc |)
+        'style-settings-title $ %{} 'CodeEntry
           :code $ quote $ defstyle style-settings-title
             {} $ |& $ {} (:font-size 20) (:font-weight |600) (:margin-bottom 16)
-          :examples $ []
           :schema $ quote String
-        'style-sidebar $ %{} 'CodeEntry (:doc |)
+        'style-sidebar $ %{} 'CodeEntry
           :code $ quote $ defstyle style-sidebar
             {} $ |& $ {} (:width |320px)
               :border-right $ str "|1px solid " $ hsl 0 0 92
               :background-color $ hsl 0 0 98
               :overflow-y :auto
               :padding "|12px 12px"
-          :examples $ []
           :schema $ quote String
-        'style-sidebar-header $ %{} 'CodeEntry (:doc |)
+        'style-sidebar-header $ %{} 'CodeEntry
           :code $ quote $ defstyle style-sidebar-header
             {} $ |& $ {} (:padding "|4px 4px 8px 4px") (:font-size 12)
               :color $ hsl 0 0 50
-          :examples $ []
           :schema $ quote String
-        'style-submit $ %{} 'CodeEntry (:doc |)
+        'style-submit $ %{} 'CodeEntry
           :code $ quote $ defstyle style-submit
             {} $ |& $ {}
-          :examples $ []
           :schema $ quote String
-        'style-textbox $ %{} 'CodeEntry (:doc |)
+        'style-textbox $ %{} 'CodeEntry
           :code $ quote $ defstyle style-textbox
             {}
               |& $ {} (:border-radius 12) (:height "|max(100px,15vh)") (:width |100%) (:transition-duration |320ms) (:border :none) (:background-color :transparent)
               |&.focus-within $ {} (:height "|max(240px,32vh)") (:border :none) (:box-shadow :none)
-          :examples $ []
           :schema $ quote String
-        'style-thinking $ %{} 'CodeEntry (:doc |)
+        'style-thinking $ %{} 'CodeEntry
           :code $ quote $ defstyle style-thinking
             {}
               |& $ {} (:max-height 200) (:overflow :auto) (:padding "|12px 16px")
@@ -1756,16 +1659,14 @@
                 :margin-bottom 12
                 :border $ str "|1px solid " $ hsl 0 0 90
               "|& .md-p" $ {} $ :margin "|4px 0"
-          :examples $ []
           :schema $ quote String
-        'style-top-bar $ %{} 'CodeEntry (:doc |)
+        'style-top-bar $ %{} 'CodeEntry
           :code $ quote $ defstyle style-top-bar
             {} $ |& $ {} (:height |48px) (:padding "|0 16px")
               :border-bottom $ str "|1px solid " $ hsl 0 0 90
               :background-color $ hsl 0 0 98
-          :examples $ []
           :schema $ quote String
-        'submit-message! $ %{} 'CodeEntry (:doc |)
+        'submit-message! $ %{} 'CodeEntry
           :code $ quote $ defn submit-message!
             cursor chapters novel-config state prompt-text search? think? model d! current-chapter-id tools
             let
@@ -1825,7 +1726,6 @@
                       assoc :messages $ upsert-assistant-message messages0 err-text None
                     , &unit
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (List respo.schema/CoordKey) (Map String schema/Chapter) schema/NovelConfig schema/ChatState String Bool Bool Tag
             Fn schema/Op (-> Unit) (:features :io :state)
             Option String
@@ -1833,7 +1733,7 @@
             -> Unit
             :features :io :js-ffi :state
             :async
-        'upsert-assistant-message $ %{} 'CodeEntry (:doc |)
+        'upsert-assistant-message $ %{} 'CodeEntry
           :code $ quote $ defn upsert-assistant-message (messages content thinking)
             let
                 message $ schema/ChatMessage :role :assistant :content content :thinking thinking
@@ -1846,69 +1746,61 @@
                       , message
                     append messages message
                 (:none) (append messages message)
-          :examples $ []
           :schema $ quote $ Fn (List schema/ChatMessage) String (Option String)
             -> $ List schema/ChatMessage
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.comp.container
-          :require (respo-ui.css :as css)
-            respo.css :refer $ defstyle
-            respo.util.format :refer $ hsl
-            respo.core :refer $ defcomp defeffect <> >> list-> div button textarea span input a pre img
-            respo.comp.space :refer $ space-x space-y
-            respo.comp.inspect :refer $ comp-inspect
-            reel.comp.reel :refer $ comp-typed-reel
-            app.config :refer $ dev?
-            respo-md.comp.md :refer $ comp-md-block style-code-block
-            respo-ui.comp :refer $ comp-copy comp-close
-            |@google/genai :refer $ GoogleGenAI Modality
-            feather.core :refer $ comp-i
-            respo-alerts.core :refer $ use-modal-menu-with use-prompt-with use-drawer-with
-            bisection-key.core :refer $ bisect min-id mid-id max-id
-            js-ffi.shared :as shared
-            js-ffi.browser :as browser
-            respo-alerts.util :refer $ read-field
-            app.schema :as schema
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.comp.container $ :require (respo-ui.css :as css)
+          respo.css :refer $ defstyle
+          respo.util.format :refer $ hsl
+          respo.core :refer $ defcomp defeffect <> >> list-> div button textarea span input a pre img
+          respo.comp.space :refer $ space-x space-y
+          respo.comp.inspect :refer $ comp-inspect
+          reel.comp.reel :refer $ comp-typed-reel
+          app.config :refer $ dev?
+          respo-md.comp.md :refer $ comp-md-block style-code-block
+          respo-ui.comp :refer $ comp-copy comp-close
+          |@google/genai :refer $ GoogleGenAI Modality
+          feather.core :refer $ comp-i
+          respo-alerts.core :refer $ use-modal-menu-with use-prompt-with use-drawer-with
+          bisection-key.core :refer $ bisect min-id mid-id max-id
+          js-ffi.shared :as shared
+          js-ffi.browser :as browser
+          respo-alerts.util :refer $ read-field
+          app.schema :as schema
     'app.config $ %{} 'FileEntry
       :defs $ {}
-        'dev? $ %{} 'CodeEntry (:doc |)
+        'dev? $ %{} 'CodeEntry
           :code $ quote $ def dev?
             = |dev $ .unwrap-or (get-env |mode) |release
-          :examples $ []
           :schema $ quote Bool
-        'site $ %{} 'CodeEntry (:doc |)
+        'site $ %{} 'CodeEntry
           :code $ quote $ def site
             {} $ :storage-key |toadflax
-          :examples $ []
           :schema $ quote $ Map Tag String
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.config
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.config
     'app.main $ %{} 'FileEntry
       :defs $ {}
-        '*mounted? $ %{} 'CodeEntry (:doc |)
+        '*mounted? $ %{} 'CodeEntry
           :code $ quote $ defref *mounted? false
-          :examples $ []
           :schema $ quote $ Ref Bool
-        '*reel $ %{} 'CodeEntry (:doc |)
+        '*reel $ %{} 'CodeEntry
           :code $ quote $ defref *reel (schema/new-reel)
-          :examples $ []
           :schema $ quote $ Ref (typed/State schema/Op schema/Store)
-        'dispatch! $ %{} 'CodeEntry (:doc |)
+        'dispatch! $ %{} 'CodeEntry
           :code $ quote $ defn dispatch! (op)
             reset! *reel $ typed/record-op updater (deref *reel) op (generate-id!)
               :timestamp $ shared/date-now-snapshot
             when @*mounted? $ render-app!
             , &unit
-          :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :state)
-        'dispatch-control! $ %{} 'CodeEntry (:doc |)
+        'dispatch-control! $ %{} 'CodeEntry
           :code $ quote $ defn dispatch-control! (control)
             reset! *reel $ typed/apply-control updater (deref *reel) control
             when @*mounted? $ render-app!
             , &unit
-          :examples $ []
           :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
-        'install-input-policy! $ %{} 'CodeEntry (:doc |)
+        'install-input-policy! $ %{} 'CodeEntry
           :code $ quote $ defn install-input-policy! ()
             browser/add-event-listener! |dblclick $ fn (event) (event .prevent-default!)
             js/window.addEventListener |wheel
@@ -1920,9 +1812,8 @@
                   , &unit
               js-object $ :passive false
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! ()
             println |Running-mode: $ if config/dev? |dev |release
             when config/dev? $ calcit.js/load-console-formatter!
@@ -1941,23 +1832,20 @@
                 _ &unit
             install-input-policy!
             println |App-started.
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry (:doc |)
+        'mount-target $ %{} 'CodeEntry
           :code $ quote $ defn mount-target ()
             match (dom/query-selector |.app)
               (:some element) element
               (:none) (raise |Missing-app-mount-element)
-          :examples $ []
           :schema $ quote $ Fn (-> respo.dom/DomElement)
-        'persist-storage! $ %{} 'CodeEntry (:doc |)
+        'persist-storage! $ %{} 'CodeEntry
           :code $ quote $ defn persist-storage! ()
             println |Saved-at $ shared/date-local-string $ shared/date-from-ms
               :timestamp $ shared/date-now-snapshot
             browser/storage-set! |toadflax $ format-cirru-edn $ :store @*reel
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
               do (clear-cache!)
@@ -1970,59 +1858,52 @@
                   hud-val! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :io :js-ffi)
                 hud-val! |error build-errors
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'render-app! $ %{} 'CodeEntry (:doc |)
+        'render-app! $ %{} 'CodeEntry
           :code $ quote $ defn render-app! ()
             respo.core/render-with! (mount-target)
               fn () $ comp-container @*reel dispatch-control!
               , dispatch!
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.main
-          :require
-            respo.core :refer $ render! clear-cache!
-            app.comp.container :refer $ comp-container submit-message!
-            app.updater :refer $ updater
-            app.schema :as schema
-            reel.util :refer $ listen-devtools!
-            app.config :as config
-            |./calcit.build-errors :default build-errors
-            |bottom-tip :default hud!
-            respo.controller.client :refer $ send-to-component!
-            js-ffi.browser :as browser
-            js-ffi.shared :as shared
-            reel.typed :as typed
-            respo.ffi.browser :as dom
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.main $ :require
+          respo.core :refer $ render! clear-cache!
+          app.comp.container :refer $ comp-container submit-message!
+          app.updater :refer $ updater
+          app.schema :as schema
+          reel.util :refer $ listen-devtools!
+          app.config :as config
+          |./calcit.build-errors :default build-errors
+          |bottom-tip :default hud!
+          respo.controller.client :refer $ send-to-component!
+          js-ffi.browser :as browser
+          js-ffi.shared :as shared
+          reel.typed :as typed
+          respo.ffi.browser :as dom
     'app.schema $ %{} 'FileEntry
       :defs $ {}
-        'Chapter $ %{} 'CodeEntry (:doc |)
+        'Chapter $ %{} 'CodeEntry
           :code $ quote $ defstruct Chapter (:order-key String)
             :id $ Option String
             :title String
             :summary String
             :content String
-          :examples $ []
           :schema $ quote StructDef
-        'ChatMessage $ %{} 'CodeEntry (:doc |)
+        'ChatMessage $ %{} 'CodeEntry
           :code $ quote $ defstruct ChatMessage (:role Tag) (:content String)
             :thinking $ Option String
-          :examples $ []
           :schema $ quote StructDef
-        'ChatPatchValue $ %{} 'CodeEntry (:doc |)
+        'ChatPatchValue $ %{} 'CodeEntry
           :code $ quote $ defunion ChatPatchValue String Bool Tag (Option String) (List app.schema/ChatMessage)
-          :examples $ []
           :schema $ quote UnionDef
-        'ChatSession $ %{} 'CodeEntry (:doc |)
+        'ChatSession $ %{} 'CodeEntry
           :code $ quote $ defstruct ChatSession (:id String) (:created-at Number)
             :messages $ List app.schema/ChatMessage
             :model Tag
             :preview String
             :is-history? Bool
-          :examples $ []
           :schema $ quote StructDef
-        'ChatState $ %{} 'CodeEntry (:doc |)
+        'ChatState $ %{} 'CodeEntry
           :code $ quote $ defstruct ChatState
             :answer $ Option String
             :thinking $ Option String
@@ -2031,23 +1912,19 @@
             :messages $ List app.schema/ChatMessage
             :interaction-id $ Option String
             :model Tag
-          :examples $ []
           :schema $ quote StructDef
-        'InteractionResult $ %{} 'CodeEntry (:doc |)
+        'InteractionResult $ %{} 'CodeEntry
           :code $ quote $ defstruct InteractionResult (:text String)
             :function-calls $ List app.schema/ToolCall
             :interaction-id String
-          :examples $ []
           :schema $ quote StructDef
-        'MessageBoxState $ %{} 'CodeEntry (:doc |)
+        'MessageBoxState $ %{} 'CodeEntry
           :code $ quote $ defstruct MessageBoxState (:content String) (:search? Bool) (:think? Bool)
-          :examples $ []
           :schema $ quote StructDef
-        'NovelConfig $ %{} 'CodeEntry (:doc |)
+        'NovelConfig $ %{} 'CodeEntry
           :code $ quote $ defstruct NovelConfig (:title String) (:content String)
-          :examples $ []
           :schema $ quote StructDef
-        'Op $ %{} 'CodeEntry (:doc |)
+        'Op $ %{} 'CodeEntry
           :code $ quote $ defenum Op
             :update-novel-config $ Map Tag String
             :router Tag
@@ -2064,9 +1941,8 @@
             :select-chapter String
             :delete-chapter String
             :update-chapter String $ Map Tag String
-          :examples $ []
           :schema $ quote EnumDef
-        'Store $ %{} 'CodeEntry (:doc |)
+        'Store $ %{} 'CodeEntry
           :code $ quote $ defstruct Store
             :states $ Map respo.schema/CoordKey app.schema/StoreState
             :sessions $ List app.schema/ChatSession
@@ -2076,21 +1952,17 @@
             :current-chapter-id $ Option String
             :router Tag
             :novel-config app.schema/NovelConfig
-          :examples $ []
           :schema $ quote StructDef
-        'StoreState $ %{} 'CodeEntry (:doc |)
+        'StoreState $ %{} 'CodeEntry
           :code $ quote $ defunion StoreState Bool Number String Tag (List respo.schema/CoordKey) UiState (Map respo.schema/CoordKey StoreState)
-          :examples $ []
           :schema $ quote UnionDef
-        'ToolCall $ %{} 'CodeEntry (:doc |)
+        'ToolCall $ %{} 'CodeEntry
           :code $ quote $ defstruct ToolCall (:name String) (:arguments JsonValue) (:id String)
-          :examples $ []
           :schema $ quote StructDef
-        'UiState $ %{} 'CodeEntry (:doc |)
+        'UiState $ %{} 'CodeEntry
           :code $ quote $ defunion UiState ChatState MessageBoxState NovelConfig
-          :examples $ []
           :schema $ quote UnionDef
-        'apply-chat-patch $ %{} 'CodeEntry (:doc |)
+        'apply-chat-patch $ %{} 'CodeEntry
           :code $ quote $ defn apply-chat-patch (state changes)
             let
                 answer $ match (get changes :answer)
@@ -2139,14 +2011,12 @@
                       _ $ :model state
                   (:none) (:model state)
               ChatState :answer answer :thinking thinking :loading? loading? :done? done? :messages messages :interaction-id interaction-id :model model
-          :examples $ []
           :schema $ quote $ Fn ChatState (Map Tag ChatPatchValue) (-> ChatState)
-        'chat-state $ %{} 'CodeEntry (:doc |)
+        'chat-state $ %{} 'CodeEntry
           :code $ quote $ def chat-state
             ChatState :answer None :thinking None :loading? false :done? false :messages ([]) :interaction-id None :model :gemini
-          :examples $ []
           :schema $ quote ChatState
-        'decode-chapter-edn $ %{} 'CodeEntry (:doc |)
+        'decode-chapter-edn $ %{} 'CodeEntry
           :code $ quote $ defn decode-chapter-edn (raw fallback-key)
             match raw
               (:map entries)
@@ -2188,9 +2058,8 @@
                       (:none) |
                   Chapter :order-key order-key :id id :title title :summary summary :content content
               _ $ Chapter :order-key fallback-key :id None :title | :summary | :content |
-          :examples $ []
           :schema $ quote $ Fn EdnValue String (-> Chapter)
-        'decode-chat-message-edn $ %{} 'CodeEntry (:doc |)
+        'decode-chat-message-edn $ %{} 'CodeEntry
           :code $ quote $ defn decode-chat-message-edn (raw)
             match raw
               (:map entries)
@@ -2219,9 +2088,8 @@
                       (:none) None
                   ChatMessage :role role :content content :thinking thinking
               _ $ ChatMessage :role :user :content | :thinking None
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> ChatMessage)
-        'decode-chat-session-edn $ %{} 'CodeEntry (:doc |)
+        'decode-chat-session-edn $ %{} 'CodeEntry
           :code $ quote $ defn decode-chat-session-edn (raw)
             match raw
               (:map entries)
@@ -2272,9 +2140,8 @@
                       (:none) false
                   ChatSession :id id :created-at created-at :messages messages :model model :preview preview :is-history? is-history?
               _ $ ChatSession :id | :created-at 0 :messages ([]) :model :gemini :preview | :is-history? false
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> ChatSession)
-        'decode-novel-config-edn $ %{} 'CodeEntry (:doc |)
+        'decode-novel-config-edn $ %{} 'CodeEntry
           :code $ quote $ defn decode-novel-config-edn (raw)
             match raw
               (:map entries)
@@ -2295,9 +2162,8 @@
                       (:none) (:content novel-config)
                   NovelConfig :title title :content content
               _ novel-config
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> NovelConfig)
-        'decode-store-edn $ %{} 'CodeEntry (:doc |)
+        'decode-store-edn $ %{} 'CodeEntry
           :code $ quote $ defn decode-store-edn (raw)
             match raw
               (:map entries)
@@ -2363,43 +2229,36 @@
                       (:none) novel-config
                   Store :states ({}) :sessions sessions :current-session-id current-session-id :model model :chapters chapters :current-chapter-id current-chapter-id :router router :novel-config config
               _ store
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> Store)
-        'empty-records $ %{} 'CodeEntry (:doc |)
+        'empty-records $ %{} 'CodeEntry
           :code $ quote $ def empty-records ([])
-          :examples $ []
           :schema $ quote $ List (typed/Record Op)
-        'message-box-state $ %{} 'CodeEntry (:doc |)
+        'message-box-state $ %{} 'CodeEntry
           :code $ quote $ def message-box-state (MessageBoxState :content | :search? false :think? false)
-          :examples $ []
           :schema $ quote MessageBoxState
-        'new-reel $ %{} 'CodeEntry (:doc |)
+        'new-reel $ %{} 'CodeEntry
           :code $ quote $ defn new-reel ()
             typed/State :base store :store store :records empty-records :pointer None :stopped? false :display? false :merged? false
-          :examples $ []
           :schema $ quote $ Fn
             -> $ typed/State Op Store
-        'novel-config $ %{} 'CodeEntry (:doc |)
+        'novel-config $ %{} 'CodeEntry
           :code $ quote $ def novel-config (NovelConfig :title | :content |)
-          :examples $ []
           :schema $ quote NovelConfig
-        'parse-store $ %{} 'CodeEntry (:doc |)
+        'parse-store $ %{} 'CodeEntry
           :code $ quote $ defn parse-store (raw)
             match (edn:parse raw)
               (:ok edn) (decode-store-edn edn)
               (:err _) store
-          :examples $ []
           :schema $ quote $ Fn String (-> Store)
-        'store $ %{} 'CodeEntry (:doc |)
+        'store $ %{} 'CodeEntry
           :code $ quote $ def store
             Store :states
               assert-type
                 {} $ :cursor $ assert-type ([]) (List respo.schema/CoordKey)
                 Map respo.schema/CoordKey StoreState
               , :sessions ([]) :current-session-id None :model None :chapters ({}) :current-chapter-id None :router :home :novel-config novel-config
-          :examples $ []
           :schema $ quote Store
-        'sub-state $ %{} 'CodeEntry (:doc |)
+        'sub-state $ %{} 'CodeEntry
           :code $ quote $ defn sub-state (states key)
             let
                 cursor $ match (get states :cursor)
@@ -2417,15 +2276,13 @@
                   (:none)
                     assert-type ({}) (Map respo.schema/CoordKey StoreState)
               .assoc branch :cursor $ conj cursor key
-          :examples $ []
           :schema $ quote $ Fn (Map respo.schema/CoordKey StoreState) respo.schema/CoordKey
             -> $ Map respo.schema/CoordKey StoreState
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.schema
-          :require $ reel.typed :as typed
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.schema $ :require (reel.typed :as typed)
     'app.updater $ %{} 'FileEntry
       :defs $ {}
-        'update-store-state $ %{} 'CodeEntry (:doc |)
+        'update-store-state $ %{} 'CodeEntry
           :code $ quote $ defn update-store-state (states cursor data)
             match (.first cursor)
               (:none) (.assoc states :data data)
@@ -2439,10 +2296,9 @@
                       (:none)
                         assert-type ({}) (Map respo.schema/CoordKey schema/StoreState)
                   .assoc states key $ update-store-state child (.rest cursor) data
-          :examples $ []
           :schema $ quote $ Fn (Map respo.schema/CoordKey schema/StoreState) (List respo.schema/CoordKey) schema/StoreState
             -> $ Map respo.schema/CoordKey schema/StoreState
-        'updater $ %{} 'CodeEntry (:doc |)
+        'updater $ %{} 'CodeEntry
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:update-novel-config updates)
@@ -2529,7 +2385,6 @@
                             , :content $ .unwrap-or (get updates :content) (:content chapter)
                       assoc store :chapters $ assoc (:chapters store) key next-ch
                   (:none) store
-          :examples $ []
           :schema $ quote $ Fn schema/Store schema/Op String Number (-> schema/Store)
           :tests $ [] $ %{} 'TestEntry (:name |typed-state-key)
             :code $ quote $ let
@@ -2539,11 +2394,10 @@
                 states $ :states next
               assert= true $ contains? states :message-box
             :tags $ #{} :unit
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.updater
-          :require
-            respo.cursor :refer $ update-states update-states-merge
-            app.comp.container :refer $ save-current-session generate-session-id
-            bisection-key.core :refer $ bisect min-id mid-id max-id
-            app.schema :as schema
-            respo-alerts.util :refer $ read-field
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.updater $ :require
+          respo.cursor :refer $ update-states update-states-merge
+          app.comp.container :refer $ save-current-session generate-session-id
+          bisection-key.core :refer $ bisect min-id mid-id max-id
+          app.schema :as schema
+          respo-alerts.util :refer $ read-field
