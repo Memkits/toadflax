@@ -3,8 +3,8 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |app
   :entries $ {} $ :default
-    {} (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
-      :modules $ [] |respo.calcit/ |respo-ui.calcit/ |reel.calcit/ |respo-markdown.calcit/ |alerts.calcit/ |respo-feather.calcit/ |bisection-key/ |js-ffi/
+    {} (:init-fn 'app.main/main!) (:reload-fn 'app.main/reload!) (:target :browser)
+      :modules $ []
       :type-slots $ {} $ :dispatch-op 'app.schema/Op
   :files $ {}
     'app.comp.container $ %{} 'FileEntry
@@ -469,7 +469,7 @@
                                 sorted $ get-sorted-chapters chapters
                                 last-ch $ last sorted
                               .show create-next-chapter-plugin d! $ fn (text)
-                                fn-type $ Fn String $ -> Unit
+                                fn-type $ Fn String (-> Unit) (:features :io :state)
                                 let
                                     prompt-with-context $ .fold last-ch
                                       fn () $ str &newline &newline text
@@ -483,7 +483,7 @@
                             comp-chapter-preview (.unwrap current-chapter)
                               fn (d!)
                                 .show generate-content-plugin d! $ fn (text)
-                                  fn-type $ Fn String $ -> Unit
+                                  fn-type $ Fn String (-> Unit) (:features :io :state)
                                   submit-message! cursor chapters novel-config state text false false model d! current-chapter-id nil
                                   , &unit
                                 , &unit

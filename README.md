@@ -6,6 +6,8 @@ Message Buffer for Gemini API
 
 Demo https://r.tiye.me/Termina/msg-buffer/ .
 
+Browse `calcit.cirru` source online: <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Memkits/toadflax" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>.
+
 Docs https://ai.google.dev/gemini-api/docs/get-started/tutorial?lang=rest#text-and-image_input .
 
 Configurations:
