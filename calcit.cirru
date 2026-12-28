@@ -355,6 +355,12 @@
                 current-chapter-id $ :current-chapter-id store
                 current-chapter $ get-current-chapter chapters current-chapter-id
                 states $ :states store
+                plugin-states $ bind-states-value-op states $ fn (c next-state)
+                  match
+                    try-decode-map-as next-state $ Map respo.schema/CoordKey respo-alerts.schema/StateValue
+                    (:ok m) (plugin-state-op c m)
+                    (:err _)
+                      plugin-state-op c $ {}
                 cursor $ decode-map-as
                   .unwrap-or (get states :cursor) ([])
                   List respo.schema/CoordKey
@@ -374,7 +380,7 @@
                     fn () false
                     fn (session) (:is-history? session)
                   , false
-                model-plugin $ use-modal-menu-with (>> states :model)
+                model-plugin $ use-modal-menu (>> plugin-states :model)
                   {} (; :title "|Select model")
                     :style $ {} $ :width 300
                     :backdrop-style $ {}
@@ -397,19 +403,16 @@
                             (:none) :gemini
                         d! $ app.schema/Op :states cursor $ assoc state :model chosen
                       , &unit
-                  , plugin-state-op
-                reply-plugin $ use-prompt-with (>> states :reply-prompt)
+                reply-plugin $ use-prompt (>> plugin-states :reply-prompt)
                   {} (:text |Follow-up) (:placeholder "|Enter your follow-up") (:multiline? true) (:button-text |Send)
                     :validator $ fn (text)
                       fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter text") None
-                  , plugin-state-op
-                generate-content-plugin $ use-prompt-with (>> states :generate-content)
+                generate-content-plugin $ use-prompt (>> plugin-states :generate-content)
                   {} (:title "|Generate Content") (:placeholder "|Describe what you want to generate") (:multiline? true) (:button-text |Generate)
                     :validator $ fn (text)
                       fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter description") None
-                  , plugin-state-op
                 message-box-state $ match
                   get (schema/sub-state states :message-box) :data
                   (:some v)
@@ -417,7 +420,7 @@
                       (schema/MessageBoxState s) s
                       _ schema/message-box-state
                   (:none) schema/message-box-state
-                sessions-plugin $ use-drawer-with (>> states :sessions-modal)
+                sessions-plugin $ use-drawer (>> plugin-states :sessions-modal)
                   {} (:title "|History Sessions")
                     :style $ {} (:min-width "||max(320px,30vw)\"") (:max-width |80vw)
                     :render $ fn (on-close)
@@ -437,13 +440,11 @@
                             assoc :done? true
                           d! $ app.schema/Op :session :session-id session-id
                         , on-close
-                  , plugin-state-op
-                create-next-chapter-plugin $ use-prompt-with (>> states :create-next-chapter)
+                create-next-chapter-plugin $ use-prompt (>> plugin-states :create-next-chapter)
                   {} (:title "|Plan Next Chapter") (:placeholder "|Describe what you want for the next chapter") (:multiline? true) (:button-text |Plan)
                     :validator $ fn (text)
                       fn-type $ Fn String $ -> (Option String)
                       if (blank? text) (Some "|Please enter description") None
-                  , plugin-state-op
                 novel-config $ :novel-config store
                 router $ :router store
               div
@@ -629,17 +630,17 @@
                       div ({})
                         <> $ str "|Unknown router: " router
                     , respo.schema/ChildNode
-                .render model-plugin
-                .render reply-plugin
-                .render generate-content-plugin
-                .render sessions-plugin
+                .ui model-plugin
+                .ui reply-plugin
+                .ui generate-content-plugin
+                .ui sessions-plugin
                 if dev?
                   Some $ comp-typed-reel (>> states :reel) reel ({}) on-control
                   , None
                 if dev?
                   Some $ comp-inspect |Store store $ {} (:bottom 10)
                   , None
-                .render create-next-chapter-plugin
+                .ui create-next-chapter-plugin
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
             Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
@@ -1761,12 +1762,13 @@
           respo-ui.comp :refer $ comp-copy comp-close
           |@google/genai :refer $ GoogleGenAI Modality
           feather.core :refer $ comp-i
-          respo-alerts.core :refer $ use-modal-menu-with use-prompt-with use-drawer-with
           bisection-key.core :refer $ bisect min-id mid-id max-id
           js-ffi.shared :as shared
           js-ffi.browser :as browser
           respo-alerts.util :refer $ read-field
           app.schema :as schema
+          respo.hooks :refer $ bind-states-value-op
+          respo-alerts.core :refer $ use-modal-menu use-prompt use-drawer
     'app.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry
