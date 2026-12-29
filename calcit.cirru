@@ -26,6 +26,11 @@
           :code $ quote $ deftrait GenAiClient (:interactions 'GenAiInteractions)
           :ffi $ {} (:backend :js) (:kind :external-object)
           :schema $ quote Trait
+        'GenAiInteractionResponseHost $ %{} 'CodeEntry
+          :code $ quote $ deftrait GenAiInteractionResponseHost
+            :interaction $ JsNullish JsObject
+          :ffi $ {} (:backend :js) (:kind :external-object)
+          :schema $ quote Trait
         'GenAiInteractions $ %{} 'CodeEntry
           :code $ quote $ deftrait GenAiInteractions
             .create $ Fn app.comp.container/GenAiInteractions JsObject $ -> js-ffi.shared/PromiseHost
@@ -43,31 +48,32 @@
           :schema $ quote $ Fn String String String (-> JsObject) (:features :js-ffi)
         'build-v2-request $ %{} 'CodeEntry
           :code $ quote $ defn build-v2-request (model content messages0 prev-interaction-id tools-list chapters current-chapter-id)
-            if (.some? prev-interaction-id)
-              js-object (:model model)
-                :previous_interaction_id $ .unwrap prev-interaction-id
-                :input $ if
-                  not $ blank? content
-                  calcit.js/js-array $ js-object (:type |text) (:text content)
-                  , js/undefined
-                :tools $ if (js-present? tools-list) tools-list js/undefined
-              js-object (:model model)
-                :input $ if (empty? messages0)
-                  calcit.js/js-array $ js-object (:role |user)
-                    :content $ calcit.js/js-array $ js-object (:type |text) (:text content)
-                  -> messages0
-                    filter $ fn (m)
-                      not $ blank? $ decode-map-as (:content m) 'String
-                    map $ fn (m)
-                      let
-                          msg-content $ decode-map-as (:content m) 'String
-                        js-object
-                          :role $ if
-                            = :assistant $ :role m
-                            , |model |user
-                          :content $ calcit.js/js-array $ js-object (:type |text) (:text msg-content)
-                    , calcit.js/to-js-data
-                :tools $ if (js-present? tools-list) tools-list js/undefined
+            match prev-interaction-id
+              (:some prev-id)
+                js-object (:model model) (:previous_interaction_id prev-id)
+                  :input $ if
+                    not $ blank? content
+                    calcit.js/js-array $ js-object (:type |text) (:text content)
+                    , js/undefined
+                  :tools $ if (js-present? tools-list) tools-list js/undefined
+              (:none)
+                js-object (:model model)
+                  :input $ if (empty? messages0)
+                    calcit.js/js-array $ js-object (:role |user)
+                      :content $ calcit.js/js-array $ js-object (:type |text) (:text content)
+                    -> messages0
+                      filter $ fn (m)
+                        not $ blank? $ decode-map-as (:content m) 'String
+                      map $ fn (m)
+                        let
+                            msg-content $ decode-map-as (:content m) 'String
+                          js-object
+                            :role $ if
+                              = :assistant $ :role m
+                              , |model |user
+                            :content $ calcit.js/js-array $ js-object (:type |text) (:text msg-content)
+                      , calcit.js/to-js-data
+                  :tools $ if (js-present? tools-list) tools-list js/undefined
           :schema $ quote $ Fn String String (List schema/ChatMessage) (Option String) (JsNullish JsObject) (Map String schema/Chapter) (Option String) (-> JsObject) (:features :js-ffi)
         'call-genai-msg-v2! $ %{} 'CodeEntry
           :code $ quote $ defn call-genai-msg-v2!
@@ -94,7 +100,7 @@
               let
                   request-obj $ build-v2-request model content messages0 prev-interaction-id tools-list chapters current-chapter-id
                   interaction $ calcit.js/js-await $
-                    js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
+                    genai-interactions gen-ai
                     , .create request-obj
                   result $ extract-interaction-outputs $ js-ffi.contract/expect-object |interaction interaction
                   answer-text $ :text result
@@ -373,13 +379,14 @@
                 done? $ :done? state
                 messages $ :messages state
                 model $ :model state
-                is-viewing-history? $ if (.some? current-session-id)
-                  .fold
-                    find sessions $ fn (s)
-                      = (:id s) (.unwrap current-session-id)
-                    fn () false
-                    fn (session) (:is-history? session)
-                  , false
+                is-viewing-history? $ match current-session-id
+                  (:none) false
+                  (:some sid)
+                    .fold
+                      find sessions $ fn (s)
+                        = (:id s) sid
+                      fn () false
+                      fn (session) (:is-history? session)
                 model-plugin $ use-modal-menu (>> plugin-states :model)
                   {} (; :title "|Select model")
                     :style $ {} $ :width 300
@@ -476,24 +483,25 @@
                                       fn () $ str &newline &newline text
                                       fn (chapter)
                                         str |[previous-chapter-summary] (:summary chapter) &newline text
-                                  submit-message! cursor chapters novel-config state prompt-with-context false false model d! current-chapter-id nil
+                                  submit-message! cursor chapters novel-config state prompt-with-context false false model d! current-chapter-id js/undefined
                                 , &unit
                             , &unit
-                        if (.some? current-chapter)
-                          assert-type
-                            comp-chapter-preview (.unwrap current-chapter)
-                              fn (d!)
+                        match current-chapter
+                          (:some ch)
+                            assert-type
+                              comp-chapter-preview ch $ fn (d!)
                                 .show generate-content-plugin d! $ fn (text)
                                   fn-type $ Fn String (-> Unit) (:features :io :state)
-                                  submit-message! cursor chapters novel-config state text false false model d! current-chapter-id nil
+                                  submit-message! cursor chapters novel-config state text false false model d! current-chapter-id js/undefined
                                   , &unit
                                 , &unit
-                            , respo.schema/ChildNode
-                          assert-type
-                            div
-                              {} $ :class-name style-empty-state
-                              <> "|Select a chapter to preview"
-                            , respo.schema/ChildNode
+                              , respo.schema/ChildNode
+                          (:none)
+                            assert-type
+                              div
+                                {} $ :class-name style-empty-state
+                                <> "|Select a chapter to preview"
+                              , respo.schema/ChildNode
                         div
                           {} $ :class-name $ str-spaced css/column style-chat-panel
                           div
@@ -559,25 +567,8 @@
                                           or done? $ not= idx $ dec (.len messages)
                                         Some $ div
                                           {} $ :class-name $ str-spaced css/row-middle css/gap8 style-message-actions
-                                          , nil $ comp-copy content
+                                          comp-copy content
                                         , None
-                              ; if
-                                and
-                                  > (count messages) 0
-                                  , done? $ not is-viewing-history?
-                                div
-                                  {} $ :class-name $ str-spaced css/row-middle css/gap8 style-reply-actions
-                                  button
-                                    {}
-                                      :class-name $ str-spaced css/button style-reply-button
-                                      :on-click $ fn (e d!)
-                                        .show reply-plugin d! $ fn (text)
-                                          fn-type $ Fn String $ -> Unit
-                                          submit-message! cursor chapters novel-config state text (:search? message-box-state) (:think? message-box-state) model d! current-chapter-id nil
-                                          , &unit
-                                        , &unit
-                                    <> |Reply
-                                , nil
                               div
                                 {} $ :class-name css/row-parted
                                 div
@@ -625,7 +616,7 @@
                             fn (text search? think? d!)
                               submit-message! cursor chapters novel-config
                                 -> state (assoc :answer None) (assoc :thinking None) (assoc :done? false)
-                                , text search? think? model d! current-chapter-id nil
+                                , text search? think? model d! current-chapter-id js/undefined
                               , &unit
                       div ({})
                         <> $ str "|Unknown router: " router
@@ -944,19 +935,25 @@
         'encode-tool-neighbor $ %{} 'CodeEntry
           :code $ quote $ defn encode-tool-neighbor (neighbor)
             match neighbor
-              (:none) nil
+              (:none) None
               (:some chapter)
-                {}
+                Some $ {}
                   :id $ :order-key chapter
                   :title $ :title chapter
                   :summary $ :summary chapter
           :schema $ quote $ Fn (Option schema/Chapter)
-            -> $ JsNullish $ Map Tag String
-            :features :js-ffi
+            -> $ Option $ Map Tag String
         'event-text $ %{} 'CodeEntry
           :code $ quote $ defn event-text (event)
             decode-map-as (:value event) 'String
           :schema $ quote $ Fn respo.schema/RespoEvent (-> String)
+        'extract-interaction-object $ %{} 'CodeEntry
+          :code $ quote $ defn extract-interaction-object (resp)
+            let
+                typed-resp $ js-cast resp 'app.comp.container/GenAiInteractionResponseHost
+                inner $ .-interaction typed-resp
+              if (js-present? inner) (js-ffi.contract/expect-object |interaction inner) (js-ffi.contract/expect-object |interaction-response resp)
+          :schema $ quote $ Fn JsObject (-> JsObject) (:features :js-ffi)
         'extract-interaction-outputs $ %{} 'CodeEntry
           :code $ quote $ defn extract-interaction-outputs (interaction)
             let
@@ -1008,6 +1005,9 @@
                     schema/InteractionResult :text text-str :function-calls function-calls :interaction-id interaction-id
                 _ $ raise "|Expected JSON object for interaction"
           :schema $ quote $ Fn JsObject (-> schema/InteractionResult) (:features :js-ffi)
+        'genai-interactions $ %{} 'CodeEntry
+          :code $ quote $ defn genai-interactions (client) (.-interactions client)
+          :schema $ quote $ Fn GenAiClient (-> GenAiInteractions) (:features :js-ffi)
         'generate-session-id $ %{} 'CodeEntry
           :code $ quote $ defn generate-session-id ()
             str $ :timestamp $ shared/date-now-snapshot
@@ -1032,12 +1032,16 @@
           :schema $ quote $ Fn (-> String) (:features :js-ffi)
         'get-sorted-chapters $ %{} 'CodeEntry
           :code $ quote $ defn get-sorted-chapters (chapters)
-            map
-              sort
-                &set:to-list $ keys chapters
-                , &compare
-              fn (key)
-                .unwrap $ get chapters key
+            let
+                init $ []
+              foldl
+                sort
+                  &set:to-list $ keys chapters
+                  , &compare
+                , init $ fn (acc key)
+                  match (get chapters key)
+                    (:some ch) (conj acc ch)
+                    (:none) acc
           :schema $ quote $ Fn (Map String schema/Chapter)
             -> $ List schema/Chapter
         'handle-chapter-tool-call $ %{} 'CodeEntry
@@ -1071,9 +1075,13 @@
                           fn () None
                           fn (key) (get chapters0 key)
                         , None
-                    .assoc
-                      .assoc empty-chapter-tool-result :previous $ encode-tool-neighbor previous
-                      , :next $ encode-tool-neighbor next
+                    let
+                        with-prev $ match (encode-tool-neighbor previous)
+                          (:some m) (.assoc empty-chapter-tool-result :previous m)
+                          (:none) empty-chapter-tool-result
+                      match (encode-tool-neighbor next)
+                        (:some m) (.assoc with-prev :next m)
+                        (:none) with-prev
                 title $ json-field-str args0 |title |Untitled
                 summary $ json-field-str args0 |summary |
                 content0 $ json-field-str args0 |content |
@@ -1088,12 +1096,15 @@
                   = tool-name |pause
                   .assoc (.assoc empty-chapter-tool-result :ok? true) :message $ json-field-str args0 |message "|Pause requested"
                 (= tool-name |list-chapters)
-                  .assoc (.assoc empty-chapter-tool-result :ok? true) :chapters $ map sorted-keys $ fn (k)
-                    let
-                        ch $ .unwrap $ get chapters0 k
-                      {} (:id k) (:order-key k)
-                        :title $ :title ch
-                        :summary $ :summary ch
+                  .assoc (.assoc empty-chapter-tool-result :ok? true) :chapters $ let
+                      init $ []
+                    foldl sorted-keys init $ fn (acc k)
+                      match (get chapters0 k)
+                        (:none) acc
+                        (:some ch)
+                          conj acc $ {} (:id k) (:order-key k)
+                            :title $ :title ch
+                            :summary $ :summary ch
                 (= tool-name |get-chapter)
                   .fold (get chapters0 chapter-id)
                     fn () $ .assoc (.assoc empty-chapter-tool-result :ok? false) :error |Chapter-not-found
@@ -1101,9 +1112,9 @@
                       .assoc (.assoc empty-chapter-tool-result :ok? true) :chapter ch
                 (= tool-name |create-chapter)
                   let
-                      new-key $ if (empty? chapters0) mid-id $ bisect
-                        .unwrap $ last sorted-keys
-                        , max-id
+                      new-key $ match (last sorted-keys)
+                        (:none) mid-id
+                        (:some last-key) (bisect last-key max-id)
                       new-chapter $ {} (:order-key new-key) (:title title) (:summary summary) (:content |)
                     d! $ app.schema/Op :create-chapter-with title summary |
                     .assoc (.assoc empty-chapter-tool-result :ok? true) :chapter new-chapter
@@ -1118,9 +1129,9 @@
                           , max-id
                         , max-id
                       new-key $ if (>= idx 0) (bisect after-id next-key)
-                        if (empty? chapters0) mid-id $ bisect
-                          .unwrap $ last sorted-keys
-                          , max-id
+                        match (last sorted-keys)
+                          (:none) mid-id
+                          (:some last-key) (bisect last-key max-id)
                       new-chapter $ {} (:order-key new-key) (:title title) (:summary summary) (:content |)
                     d! $ app.schema/Op :create-chapter-after after-id title summary |
                     .assoc (.assoc empty-chapter-tool-result :ok? true) :chapter new-chapter
@@ -1244,44 +1255,42 @@
                   prev-interaction-response $ calcit.js/js-await $
                     js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
                     , .get interaction-id
-                  prev-interaction $ if
-                    js-present? $ .-interaction prev-interaction-response
-                    js-ffi.contract/expect-object |interaction $ .-interaction prev-interaction-response
-                    js-ffi.contract/expect-object |interaction-response prev-interaction-response
+                  prev-interaction $ extract-interaction-object $ js-ffi.contract/expect-object |interaction-response prev-interaction-response
                   result $ extract-interaction-outputs prev-interaction
                   function-calls $ :function-calls result
                   new-interaction-id $ :interaction-id result
-                if (empty? function-calls)
-                  do (println "|No more calls, stopping loop.")
-                    d! $ app.schema/Op :states-merge cursor state $ {} (:loading? false) (:done? true)
-                      :answer $ :text result
-                      :messages $ upsert-assistant-message messages1 (:text result) None
-                      :interaction-id new-interaction-id
-                  let
-                      first-call $ .unwrap $ first function-calls
-                      tool-name $ :name first-call
-                      tool-args $ :arguments first-call
-                      call-id $ :id first-call
-                      tool-result $ handle-chapter-tool-call tool-name tool-args chapters d! novel-config
-                    if (= tool-name |pause)
+                match (first function-calls)
+                  (:none)
+                    do (println "|No more calls, stopping loop.")
                       d! $ app.schema/Op :states-merge cursor state $ {} (:loading? false) (:done? true)
-                      let
-                          result-text $ decode-map-as
-                            js/JSON.stringify $ calcit.js/to-js-data tool-result
-                            , 'String
-                          followup-input $ build-function-result-input tool-name call-id result-text
-                          followup-req $ js-object (:model model) (:previous_interaction_id new-interaction-id) (:input followup-input)
-                            :tools $ if (js-nullish? tools) js/undefined tools
-                          followup-interaction $ calcit.js/js-await $
-                            js-cast (.-interactions gen-ai) 'app.comp.container/GenAiInteractions
-                            , .create followup-req
-                          followup-result $ extract-interaction-outputs $ js-ffi.contract/expect-object |next-interaction followup-interaction
-                          final-text $ :text followup-result
-                          final-interaction-id $ :interaction-id followup-result
-                        d! $ app.schema/Op :states-merge cursor state $ {} (:answer final-text)
-                          :messages $ upsert-assistant-message messages1 final-text None
-                          :interaction-id final-interaction-id
-                        calcit.js/js-await $ run-agent-loop-v2! gen-ai model final-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text (dec max-rounds) tools
+                        :answer $ :text result
+                        :messages $ upsert-assistant-message messages1 (:text result) None
+                        :interaction-id new-interaction-id
+                  (:some first-call)
+                    let
+                        tool-name $ :name first-call
+                        tool-args $ :arguments first-call
+                        call-id $ :id first-call
+                        tool-result $ handle-chapter-tool-call tool-name tool-args chapters d! novel-config
+                      if (= tool-name |pause)
+                        d! $ app.schema/Op :states-merge cursor state $ {} (:loading? false) (:done? true)
+                        let
+                            result-text $ decode-map-as
+                              js/JSON.stringify $ calcit.js/to-js-data tool-result
+                              , 'String
+                            followup-input $ build-function-result-input tool-name call-id result-text
+                            followup-req $ js-object (:model model) (:previous_interaction_id new-interaction-id) (:input followup-input)
+                              :tools $ if (js-nullish? tools) js/undefined tools
+                            followup-interaction $ calcit.js/js-await $
+                              genai-interactions gen-ai
+                              , .create followup-req
+                            followup-result $ extract-interaction-outputs $ js-ffi.contract/expect-object |next-interaction followup-interaction
+                            final-text $ :text followup-result
+                            final-interaction-id $ :interaction-id followup-result
+                          d! $ app.schema/Op :states-merge cursor state $ {} (:answer final-text)
+                            :messages $ upsert-assistant-message messages1 final-text None
+                            :interaction-id final-interaction-id
+                          calcit.js/js-await $ run-agent-loop-v2! gen-ai model final-interaction-id chapters novel-config d! cursor state messages1 *text *thinking-text (dec max-rounds) tools
             , &unit
           :schema $ quote $ Fn GenAiClient String String (Map String schema/Chapter) schema/NovelConfig
             Fn schema/Op (-> Unit) (:features :io :state)
@@ -1682,30 +1691,35 @@
                   fn (key)
                     .unwrap-or (index-of sorted-keys key) -1
                 context $ if (>= idx 0)
-                  let
-                      curr-ch $ .unwrap $ get chapters0 (.unwrap current-id)
-                      prev-text $ if (> idx 0)
-                        .fold
-                          get sorted-keys $ dec idx
-                          fn () |
-                          fn (prev-key)
-                            .fold (get chapters0 prev-key)
-                              fn () |
-                              fn (prev-ch)
-                                str |prev: (:title prev-ch) "| "
-                        , |
-                      next-text $ if
-                        < idx $ dec $ .len sorted-keys
-                        .fold
-                          get sorted-keys $ inc idx
-                          fn () |
-                          fn (next-key)
-                            .fold (get chapters0 next-key)
-                              fn () |
-                              fn (next-ch)
-                                str |next: (:title next-ch) "| "
-                        , |
-                    str "|[current chapter] Generating content for: " (:title curr-ch) &newline "|[context] " prev-text next-text
+                  match current-id
+                    (:none) |
+                    (:some cid)
+                      match (get chapters0 cid)
+                        (:none) |
+                        (:some curr-ch)
+                          let
+                              prev-text $ if (> idx 0)
+                                .fold
+                                  get sorted-keys $ dec idx
+                                  fn () |
+                                  fn (prev-key)
+                                    .fold (get chapters0 prev-key)
+                                      fn () |
+                                      fn (prev-ch)
+                                        str |prev: (:title prev-ch) "| "
+                                , |
+                              next-text $ if
+                                < idx $ dec $ .len sorted-keys
+                                .fold
+                                  get sorted-keys $ inc idx
+                                  fn () |
+                                  fn (next-key)
+                                    .fold (get chapters0 next-key)
+                                      fn () |
+                                      fn (next-ch)
+                                        str |next: (:title next-ch) "| "
+                                , |
+                            str "|[current chapter] Generating content for: " (:title curr-ch) &newline "|[context] " prev-text next-text
                   , |
                 full-prompt $ if (empty? context) prompt-text $ str context &newline &newline prompt-text
                 messages0 $ :messages state0
@@ -1820,7 +1834,7 @@
             println |Running-mode: $ if config/dev? |dev |release
             when config/dev? $ calcit.js/load-console-formatter!
             match
-              browser/storage-get $ .unwrap $ get config/site :storage-key
+              browser/storage-get $ .unwrap-or (get config/site :storage-key) |toadflax
               (:some content)
                 dispatch! $ app.schema/Op :hydrate-storage $ schema/parse-store content
               (:none) &unit
@@ -2330,11 +2344,12 @@
               (:create-chapter)
                 let
                     chapters $ :chapters store
-                    key $ if (empty? chapters) mid-id $ bisect
-                      .unwrap $ last $ sort
+                    key $ match
+                      last $ sort
                         &set:to-list $ keys chapters
                         , &compare
-                      , max-id
+                      (:none) mid-id
+                      (:some last-key) (bisect last-key max-id)
                     chapter $ schema/Chapter :order-key key :id None :title "|New Chapter" :summary | :content |
                   -> store
                     assoc :chapters $ assoc chapters key chapter
@@ -2342,11 +2357,12 @@
               (:create-chapter-with title summary content)
                 let
                     chapters $ :chapters store
-                    key $ if (empty? chapters) mid-id $ bisect
-                      .unwrap $ last $ sort
+                    key $ match
+                      last $ sort
                         &set:to-list $ keys chapters
                         , &compare
-                      , max-id
+                      (:none) mid-id
+                      (:some last-key) (bisect last-key max-id)
                     chapter $ schema/Chapter :order-key key :id None :title title :summary summary :content content
                   -> store
                     assoc :chapters $ assoc chapters key chapter
@@ -2362,9 +2378,9 @@
                       get sorted $ inc idx
                       , max-id
                     key $ if (>= idx 0) (bisect after-key next)
-                      if (empty? chapters) mid-id $ bisect
-                        .unwrap $ last sorted
-                        , max-id
+                      match (last sorted)
+                        (:none) mid-id
+                        (:some last-key) (bisect last-key max-id)
                     chapter $ schema/Chapter :order-key key :id None :title title :summary summary :content content
                   -> store
                     assoc :chapters $ assoc chapters key chapter
