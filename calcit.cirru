@@ -207,7 +207,7 @@
               <> t
               space-x 8
               <> "|✕" style-abort-close
-          :schema $ quote $ Fn String (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn String (-> respo.schema/Element) (:features :io :js-ffi :state)
         'comp-chapter-item $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-item (chapter selected? on-select on-delete)
             div
