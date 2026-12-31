@@ -245,7 +245,7 @@
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
-            :features :js-ffi
+            :features :io :js-ffi :state
         'comp-chapter-preview $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-preview (chapter on-generate)
             div
@@ -292,6 +292,7 @@
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
+            :features :io :state
         'comp-chapter-sidebar $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-chapter-sidebar (chapters current-id on-select on-create on-delete on-generate-next)
             let
@@ -351,6 +352,7 @@
               Fn schema/Op (-> Unit) (:features :io :state)
               -> Unit
             -> respo.schema/Component
+            :features :io :state
         'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (reel on-control)
             let
@@ -903,7 +905,7 @@
                         :features :io :state
                       d! $ app.schema/Op :router :settings
                   <> "|Novel Settings"
-          :schema $ quote $ Fn (-> respo.schema/Component)
+          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
         'create-session $ %{} 'CodeEntry
           :code $ quote $ defn create-session (messages model)
             let
