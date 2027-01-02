@@ -951,10 +951,12 @@
           :schema $ quote $ Fn respo.schema/RespoEvent (-> String)
         'extract-interaction-object $ %{} 'CodeEntry
           :code $ quote $ defn extract-interaction-object (resp)
-            let
-                typed-resp $ js-cast resp 'app.comp.container/GenAiInteractionResponseHost
-                inner $ .-interaction typed-resp
-              if (js-present? inner) (js-ffi.contract/expect-object |interaction inner) (js-ffi.contract/expect-object |interaction-response resp)
+            match (try-js-cast resp 'app.comp.container/GenAiInteractionResponseHost)
+              (:some typed-resp)
+                let
+                    inner $ .-interaction typed-resp
+                  if (js-present? inner) (js-ffi.contract/expect-object |interaction inner) (js-ffi.contract/expect-object |interaction-response resp)
+              (:none) (js-ffi.contract/expect-object |interaction-response resp)
           :schema $ quote $ Fn JsObject (-> JsObject) (:features :js-ffi)
         'extract-interaction-outputs $ %{} 'CodeEntry
           :code $ quote $ defn extract-interaction-outputs (interaction)

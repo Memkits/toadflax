@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as c from "../js-out/calcit.core.mjs";
-import { $Ref, $ednParseValue, $jsonParseValue } from "../js-out/$runtime.mjs";
+import { $Ref, $ednParseValue, $jsonParseValue, $some, $noneVal } from "../js-out/$runtime.mjs";
 import * as app from "../js-out/app.comp.container.mjs";
 import { store, Op, Chapter, ChatSession, chat_state, message_box_state, decode_store_edn } from "../js-out/app.schema.mjs";
 import { event__GT_edn } from "../js-out/respo.util.format.mjs";
@@ -14,13 +14,14 @@ const t = c.init_tags(["store", "router", "states", "chapters", "current-chapter
 const map = (...pairs) => c._$n__$M_(...pairs.flat());
 const read = (value, key) => c.option_$o_unwrap(c.get(value, t[key] ?? c.init_tags([key])[key]));
 const op = (key, ...args) => c._PCT__$o__$o_(Op, t[key] ?? c.init_tags([key])[key], ...args);
-const some = (value) => Object.freeze({ __enum: "calcit.core/Option", tag: "some", fields: [value] });
-const none = () => Object.freeze({ __enum: "calcit.core/Option", tag: "none", fields: [] });
+const some = (value) => $some(value);
+const none = () => $noneVal();
+const enumField0 = (v) => (v && "$0" in v ? v.$0 : v.fields[0]);
 const chapter = (id) => Object.freeze({ __struct: "app.schema/Chapter", "order-key": id, id: some(id), title: `Title ${id}`, summary: "Summary", content: "Body" });
 const parseJson = (obj) => {
   const res = $jsonParseValue(typeof obj === "string" ? obj : JSON.stringify(obj));
   assert.equal(res.tag, "ok");
-  return res.fields[0];
+  return enumField0(res);
 };
 
 test("chapter and session delete clicks stop propagation and dispatch once", () => {
@@ -30,7 +31,7 @@ test("chapter and session delete clicks stop propagation and dispatch once", () 
     function visit(node) {
       if (node && typeof node === "object" && "__enum" in node) {
         if (node.tag === "none") return;
-        visit(node.fields[0]);
+        visit(enumField0(node));
         return;
       }
       if (component_$q_(node)) {
@@ -65,13 +66,13 @@ test("chapter and session delete clicks stop propagation and dispatch once", () 
     handlers[1](event__GT_edn(event), (value) => calls.push(value));
     assert.equal(event.cancelBubble, true);
     assert.equal(calls.length, 1);
-    assert.equal(typeof calls[0] === "string" ? calls[0] : calls[0].fields[0], expected);
+    assert.equal(typeof calls[0] === "string" ? calls[0] : enumField0(calls[0]), expected);
   }
 });
 
 test("missing and null chapter selection returns none rather than raw nil", () => {
   const chapters = map("T", chapter("T"));
-  const restored = decode_store_edn($ednParseValue("{} (:current-chapter-id nil)").fields[0]);
+  const restored = decode_store_edn(enumField0($ednParseValue("{} (:current-chapter-id nil)")));
   assert.equal(c.option_$o_unwrap_or(app.get_current_chapter(chapters, read(restored, "current-chapter-id")), null), null);
   assert.equal(c.option_$o_unwrap_or(app.get_current_chapter(chapters, some("missing")), null), null);
   assert.equal(c.option_$o_unwrap(read(c.option_$o_unwrap(app.get_current_chapter(chapters, some("T"))), "id")), "T");
@@ -151,7 +152,7 @@ test("SDK interaction outputs become checked text and tool records", () => {
   assert.equal(read(call, "name"), "get-chapter");
   const callArgs = read(call, "arguments");
   assert.equal(callArgs.tag, "object");
-  assert.equal(callArgs.fields[0].get("chapterId").fields[0], "T");
+  assert.equal(enumField0(enumField0(callArgs).get("chapterId")), "T");
   assert.equal(read(app.extract_interaction_outputs({ id: "empty" }), "text"), "");
   assert.throws(() => app.extract_interaction_outputs({ id: 42 }), /string/i);
   assert.throws(() => app.extract_interaction_outputs({ id: "bad", outputs: [{ type: "function_call", id: "x", name: "x", arguments: 42 }] }), /map/i);
